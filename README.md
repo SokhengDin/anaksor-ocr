@@ -241,6 +241,16 @@ data["kind"]        # "passport", "id_card", "form" or "document"
 data["fields"]      # {"surname": "SOK", "birth_date": "1990-01-15", "document_number": ...}
 ```
 
+Made-up documents photographed on a desk, with the lines and regions found (left) and what
+`extract` returned (right):
+
+<img src="https://raw.githubusercontent.com/SokhengDin/anaksor-ocr/master/docs/images/fields-passport.jpg" alt="A photographed specimen passport with its lines boxed, beside its fields: every value from the machine-readable zone verified by its check digits, and one warning that the printed country code was misread">
+<img src="https://raw.githubusercontent.com/SokhengDin/anaksor-ocr/master/docs/images/fields-id_card.jpg" alt="The front and back of a photographed specimen Khmer ID card, beside its fields from the zone and the printed labels, with no warnings">
+<img src="https://raw.githubusercontent.com/SokhengDin/anaksor-ocr/master/docs/images/fields-form.jpg" alt="A photographed Khmer form in three sections, beside its label and value pairs grouped by section">
+<img src="https://raw.githubusercontent.com/SokhengDin/anaksor-ocr/master/docs/images/fields-table.jpg" alt="A photographed Khmer invoice at a slant, beside its table rebuilt row by row and its date and customer pairs">
+<img src="https://raw.githubusercontent.com/SokhengDin/anaksor-ocr/master/docs/images/fields-formula.jpg" alt="A photographed page with two numbered formulas, beside the formulas found with their numbers and the page's heading">
+<img src="https://raw.githubusercontent.com/SokhengDin/anaksor-ocr/master/docs/images/fields-document.jpg" alt="Two photographed pages of a Khmer document, beside its outline: title, chapters and articles with their levels and pages">
+
 | Key | Value |
 |---|---|
 | `schema` | `1`; a key's meaning changes only with a new number |

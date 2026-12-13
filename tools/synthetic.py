@@ -3,6 +3,7 @@
     python tools/synthetic.py make  OUT [--count 5] [--seed 0] [--chrome PATH]
     python tools/synthetic.py run   OUT [--variants clean,scan,photo,low,glare] [--scales 1.0]
     python tools/synthetic.py samples OUT docs/samples
+    python tools/synthetic.py figures OUT docs/images [--variant photo] [--chrome PATH]
 
 make     renders passports (TD3), ID cards (front and back, TD1), forms, tables, formula pages
          and two-page documents as HTML with Chromium (it shapes Khmer; PIL can't), and writes
@@ -16,6 +17,8 @@ run      makes each variant of every page (clean; scan: a slight turn, paper tin
          OUT/report.json, and each result to OUT/results/<variant>/<doc>.json.
 samples  copies the first document of each kind (clean and photo) with its result and the
          report into a folder, images as small JPEGs.
+figures  for the first document of each kind, one picture: the page with the lines and
+         regions found, beside what anaksor.fields.extract returned (docs/images/fields-*.jpg).
 
 Chromium: --chrome, else $CHROME, else Playwright's chrome-headless-shell in its cache.
 """
@@ -638,6 +641,226 @@ def samples(out: Path, dst: Path) -> None:
     shutil.copy(out / "report.md", dst / "report.md")
 
 
+ROLE_COLOR = {"title": "#15803d", "header": "#ea580c", "footer": "#ea580c", "page_number": "#ea580c", "caption": "#0d9488"}
+TYPE_COLOR = {"table": "#2563eb", "figure": "#c026d3", "formula": "#9333ea", "text": "#64748b"}
+NAMES = {
+    "passport": "passport",
+    "id_card": "ID card, front and back",
+    "form": "form",
+    "table": "invoice",
+    "formula": "page with formulas",
+    "document": "two-page document",
+}
+FIGURE_CSS = """
+body { margin: 0; background: #fff; font: 19px/1.45 -apple-system, 'Helvetica Neue', Arial, 'Khmer OS Siemreap', sans-serif;
+       color: #0f172a; }
+.wrap { padding: 28px 32px; width: 1536px; box-sizing: border-box; }
+.top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 18px; }
+.top b { font-size: 24px; } .top code { font-size: 22px; background: #f1f5f9; padding: 3px 10px; border-radius: 6px; }
+.cols { display: flex; gap: 32px; align-items: flex-start; }
+.left { width: 860px; display: flex; gap: 14px; flex-shrink: 0; align-items: flex-start; }
+.left.stack { flex-direction: column; } .left > * { flex: 1; min-width: 0; }
+.shot { position: relative; border: 1px solid #cbd5e1; } .shot img { display: block; width: 100%; }
+.shot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.right { flex: 1; min-width: 0; }
+h3 { font-size: 17px; text-transform: uppercase; letter-spacing: .06em; color: #475569; margin: 0 0 8px; }
+h3 + * { margin-bottom: 20px; }
+table.kv { border-collapse: collapse; width: 100%; }
+table.kv td { border-bottom: 1px solid #e2e8f0; padding: 5px 6px; vertical-align: top; word-break: break-word; }
+td.k { color: #475569; font-family: ui-monospace, Menlo, monospace; font-size: 16px; width: 36%; }
+.badge { font-size: 14px; padding: 1px 8px; border-radius: 10px; white-space: nowrap; }
+.mrz { background: #dcfce7; color: #166534; } .printed { background: #e0e7ff; color: #3730a3; }
+.zone { background: #fef3c7; color: #92400e; }
+.ok { color: #166534; } .warn { color: #b45309; }
+table.cells { border-collapse: collapse; width: 100%; font-size: 17px; }
+table.cells td { border: 1px solid #94a3b8; padding: 4px 8px; }
+table.cells tr:first-child td { background: #f1f5f9; font-weight: 600; }
+.sec { font-weight: 600; margin: 10px 0 4px; }
+.legend span { display: inline-block; margin-right: 14px; font-size: 15px; }
+.legend i { display: inline-block; width: 12px; height: 12px; border: 2px solid; margin-right: 5px; vertical-align: -1px; }
+"""
+
+
+def _color(block: dict) -> str:
+    return ROLE_COLOR.get(block.get("role") or "") or TYPE_COLOR.get(block.get("type") or "", "#64748b")
+
+
+def _points(quad) -> str:
+    if len(quad) == 4 and not isinstance(quad[0], (list, tuple)):
+        x0, y0, x1, y1 = quad
+        quad = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    return " ".join(f"{x},{y}" for x, y in quad)
+
+
+def _shot(img: np.ndarray, page: dict) -> str:
+    import base64
+
+    h, w = img.shape[:2]
+    stroke = max(2.0, w / 450)
+    x0, y0, x1, y1 = 0, 0, w, h
+    if h > w and page["lines"]:
+        pts = np.array([p for line in page["lines"] for q in (line.get("quads") or [line["box"]]) for p in q], float)
+        m = 0.04 * h
+        x0, y0 = int(max(0, pts[:, 0].min() - m)), int(max(0, pts[:, 1].min() - m))
+        x1, y1 = int(min(w, pts[:, 0].max() + m)), int(min(h, pts[:, 1].max() + m))
+    shapes = []
+    for b in page["blocks"]:
+        if b.get("type") in ("table", "figure", "formula"):
+            c, width = _color(b), stroke * 1.6
+            shapes.append(
+                f'<polygon points="{_points(b["box"])}" fill="{c}" fill-opacity="0.07" stroke="{c}" stroke-width="{width}"/>'
+            )
+    for line in page["lines"]:
+        b = page["blocks"][line["block"]] if line.get("block") is not None else {}
+        for q in line.get("quads") or [line["box"]]:
+            shapes.append(f'<polygon points="{_points(q)}" fill="none" stroke="{_color(b)}" stroke-width="{stroke}"/>')
+    ok, buf = cv2.imencode(".jpg", img[y0:y1, x0:x1], [cv2.IMWRITE_JPEG_QUALITY, 90])
+    src = "data:image/jpeg;base64," + base64.b64encode(buf.tobytes()).decode()
+    svg = f'<svg viewBox="{x0} {y0} {x1 - x0} {y1 - y0}" preserveAspectRatio="none">{"".join(shapes)}</svg>'
+    return f'<div class=shot><img src="{src}">{svg}</div>'
+
+
+def _e(v) -> str:
+    return html.escape("" if v is None else str(v))
+
+
+def _warnings_html(data: dict) -> str:
+    if not data["warnings"]:
+        return "<div class=ok>none</div>"
+    items = []
+    for w in data["warnings"]:
+        rest = ", ".join(f"{k} {_e(v)}" for k, v in w.items() if k != "code")
+        items.append(f"<div class=warn><b>{_e(w['code'])}</b>{' · ' + rest if rest else ''}</div>")
+    return "<div>" + "".join(items) + "</div>"
+
+
+def _card_html(data: dict) -> str:
+    zone = data.get("mrz")
+    if zone:
+        bad = [f"{k} {'unreadable' if v is None else 'wrong'}" for k, v in zone["checks"].items() if v is not True]
+        state = "every check digit holds" if zone["valid"] else ", ".join(bad)
+        head = f"<div class={'ok' if zone['valid'] else 'warn'}>{zone['format']} · {state}</div>"
+    else:
+        head = "<div class=warn>not found</div>"
+    rows = []
+    for name, d in data["details"].items():
+        if d["source"] == "mrz":
+            proven = d["check"] is True or (d["check"] is None and zone and zone["valid"])
+            badge = "<span class='badge mrz'>zone ✓</span>" if proven else "<span class='badge zone'>zone</span>"
+        else:
+            badge = "<span class='badge printed'>printed</span>"
+        rows.append(f"<tr><td class=k>{_e(name)}</td><td>{_e(d['value'])}</td><td>{badge}</td></tr>")
+    return (
+        f"<h3>Machine-readable zone</h3>{head}"
+        f"<h3>fields</h3><table class=kv>{''.join(rows)}</table>"
+        f"<h3>warnings</h3>{_warnings_html(data)}"
+    )
+
+
+def _form_html(data: dict) -> str:
+    out, section = [], object()
+    for p in data["pairs"]:
+        if p["section"] != section:
+            if out:
+                out.append("</table>")
+            section = p["section"]
+            out.append(f"<div class=sec>{_e(section)}</div><table class=kv>")
+        out.append(f"<tr><td class=k>{_e(p['label'])}</td><td>{_e(p['value'])}</td></tr>")
+    return "<h3>pairs, by section</h3><div>" + "".join(out) + "</table></div>"
+
+
+def _table_html(data: dict) -> str:
+    parts = []
+    for t in data["tables"]:
+        rows = "".join("<tr>" + "".join(f"<td>{_e(c)}</td>" for c in row) + "</tr>" for row in t["rows"])
+        parts.append(f"<table class=cells>{rows}</table>")
+    pairs = "".join(f"<tr><td class=k>{_e(p['label'])}</td><td>{_e(p['value'])}</td></tr>" for p in data["pairs"])
+    return f"<h3>tables</h3><div>{''.join(parts)}</div><h3>pairs</h3><table class=kv>{pairs}</table>"
+
+
+def _outline_html(data: dict) -> str:
+    rows = "".join(
+        f"<div style='padding-left:{22 * (s['level'] or 0)}px'>{_e(s['title'])} "
+        f"<span class='badge printed'>level {_e(s['level'])} · page {_e(s['page'])}</span></div>"
+        for s in data["sections"]
+    )
+    return f"<h3>sections</h3><div>{rows}</div>"
+
+
+def _formula_html(data: dict) -> str:
+    rows = "".join(
+        f"<tr><td class=k>{'inline' if f['inline'] else 'display'}</td><td>number {_e(f['number'])}</td>"
+        f"<td>box {_e(', '.join(str(round(v)) for v in f['box']))}</td></tr>"
+        for f in data["formulas"]
+    )
+    return f"<h3>formulas</h3><table class=kv>{rows}</table>" + _outline_html(data)
+
+
+PANELS = {
+    "passport": _card_html,
+    "id_card": _card_html,
+    "form": _form_html,
+    "table": _table_html,
+    "formula": _formula_html,
+    "document": _outline_html,
+}
+CAPTIONS = {
+    "clean": "as made",
+    "scan": "scanned",
+    "photo": "photographed on a desk",
+    "low": "half resolution",
+    "glare": "with glare",
+}
+
+
+def figures(out: Path, dst: Path, variant: str, chrome: str) -> None:
+    import anaksor
+    from anaksor.fields import extract
+
+    truth = json.loads((out / "truth.json").read_text())
+    ocr = anaksor.OCR(regions=True)
+    dst.mkdir(parents=True, exist_ok=True)
+    legend = "".join(
+        f"<span><i style='border-color:{c}'></i>{n}</span>"
+        for n, c in (
+            ("text", "#64748b"),
+            ("title", "#15803d"),
+            ("header / footer", "#ea580c"),
+            ("table", "#2563eb"),
+            ("formula", "#9333ea"),
+        )
+    )
+    for kind, panel in PANELS.items():
+        doc = f"{kind}-0"
+        rng = np.random.default_rng(zlib.crc32(f"{doc}/{variant}".encode()))
+        shots, pages, landscape = [], [], True
+        for k, name in enumerate(truth[doc]["images"]):
+            img = degrade(cv2.imread(str(out / "clean" / name)), variant, rng)
+            page = ocr(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
+            page["page"] = k + 1
+            pages.append(page)
+            shots.append(_shot(img, page))
+            landscape = landscape and img.shape[1] > img.shape[0]
+        data = extract(pages)
+        body = (
+            f"<div class=wrap><div class=top><b>Made-up {NAMES[kind]}, {CAPTIONS[variant]}"
+            f"{'' if landscape else ' (cropped to its text)'}</b>"
+            f'<code>anaksor.fields.extract → kind: "{_e(data["kind"])}"</code></div>'
+            f"<div class=cols><div><div class='left{' stack' if landscape else ''}'>{''.join(shots)}</div>"
+            f"<div class=legend style='margin-top:10px'>{legend}</div></div>"
+            f"<div class=right>{panel(data)}</div></div></div>"
+        )
+        page_html = f"<!doctype html><meta charset=utf-8><style>{FIGURE_CSS}</style>{body}"
+        png = dst / f"fields-{kind}.png"
+        render(chrome, page_html, 1536, 2400, png)
+        img = cv2.imread(str(png))
+        ink = np.where((img < 250).any(axis=(1, 2)))[0]
+        img = img[: min(img.shape[0], int(ink.max()) + 28)] if len(ink) else img
+        cv2.imwrite(str(dst / f"fields-{kind}.jpg"), img, [cv2.IMWRITE_JPEG_QUALITY, 84])
+        png.unlink()
+        print(kind, data["kind"], img.shape[:2], flush=True)
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -653,11 +876,18 @@ def main() -> None:
     s = sub.add_parser("samples")
     s.add_argument("out", type=Path)
     s.add_argument("dst", type=Path)
+    f = sub.add_parser("figures")
+    f.add_argument("out", type=Path)
+    f.add_argument("dst", type=Path)
+    f.add_argument("--variant", default="photo", choices=VARIANTS)
+    f.add_argument("--chrome")
     a = p.parse_args()
     if a.cmd == "make":
         make(a.out, a.count, a.seed, find_chrome(a.chrome))
     elif a.cmd == "run":
         run(a.out, a.variants.split(","), tuple(float(x) for x in a.scales.split(",")))
+    elif a.cmd == "figures":
+        figures(a.out, a.dst, a.variant, find_chrome(a.chrome))
     else:
         samples(a.out, a.dst)
 

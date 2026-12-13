@@ -1,5 +1,7 @@
+import type { CSSProperties } from "react";
+
 import type { Dict } from "@/i18n";
-import { REGION_ICON, REGION_STYLE, REGIONS, regionOf } from "@/lib/regions";
+import { boundsOf, REGION_EDGE, REGION_ICON, REGION_STYLE, REGIONS, regionOf } from "@/lib/regions";
 import type { OcrBlock, OcrPage, Quad } from "@/lib/types";
 import { Icon } from "./Icon";
 
@@ -12,11 +14,16 @@ function tagLabel(b: OcrBlock, words: Words): string {
   return r === "picture" && b.kind ? words.kinds[b.kind] : words.labels[r];
 }
 
-/** One box per block, under the line boxes; a block without lines (a logo, a stamp) still shows. */
-export function RegionShapes({ page }: { page: OcrPage }) {
+const REVEAL = "motion-safe:opacity-0 motion-safe:animate-part";
+
+/**
+ * One tinted box per block, laid over the page like a highlighter so the print shows through; a
+ * block without lines (a logo, a stamp) still shows. `fresh` fades the parts in, one after another.
+ */
+export function RegionShapes({ page, fresh = false }: { page: OcrPage; fresh?: boolean }) {
   return (
     <svg
-      className="absolute inset-0 size-full overflow-visible pointer-events-none"
+      className="absolute inset-0 size-full overflow-visible pointer-events-none mix-blend-multiply"
       viewBox={`0 0 ${page.width} ${page.height}`}
       preserveAspectRatio="none"
       aria-hidden="true"
@@ -26,7 +33,8 @@ export function RegionShapes({ page }: { page: OcrPage }) {
         return (
           <polygon
             key={i}
-            className={`[vector-effect:non-scaling-stroke] [stroke-width:2.5] [stroke-linejoin:round] ${REGION_STYLE[r].box}`}
+            className={`[vector-effect:non-scaling-stroke] [stroke-width:2.5] [stroke-linejoin:round] ${REGION_STYLE[r].box} ${fresh ? REVEAL : ""}`}
+            style={{ "--i": i } as CSSProperties}
             points={pts(b.box)}
             data-testid="region"
             data-region={r}
@@ -42,7 +50,7 @@ export function RegionShapes({ page }: { page: OcrPage }) {
  * A small label at the top left corner of each block that isn't plain text. Consecutive blocks of
  * one kind (a footer of two lines) share the first one's label, so labels don't pile up.
  */
-export function RegionTags({ page, words }: { page: OcrPage; words: Words }) {
+export function RegionTags({ page, words, fresh = false }: { page: OcrPage; words: Words; fresh?: boolean }) {
   return (
     <div className="absolute inset-0 pointer-events-none leading-normal" aria-hidden="true">
       {page.results.map((b, i) => {
@@ -54,8 +62,8 @@ export function RegionTags({ page, words }: { page: OcrPage; words: Words }) {
         return (
           <span
             key={i}
-            className={`absolute inline-flex items-center gap-[.25em] max-w-[45%] px-[.35em] rounded-[3px] text-white font-text text-[clamp(.55rem,1.4vw,.72rem)]/[1.55] font-bold whitespace-nowrap overflow-hidden text-ellipsis [&_svg]:size-[1.05em] ${top > 0.03 ? "-translate-y-full" : ""} ${REGION_STYLE[r].tag}`}
-            style={{ left: `${(x / page.width) * 100}%`, top: `${top * 100}%` }}
+            className={`absolute inline-flex items-center gap-[.25em] max-w-[45%] px-[.35em] rounded-[3px] text-white font-text text-[clamp(.55rem,1.4vw,.72rem)]/[1.55] font-bold whitespace-nowrap overflow-hidden text-ellipsis [&_svg]:size-[1.05em] ${top > 0.03 ? "-translate-y-full" : ""} ${REGION_STYLE[r].tag} ${fresh ? REVEAL : ""}`}
+            style={{ left: `${(x / page.width) * 100}%`, top: `${top * 100}%`, "--i": i } as CSSProperties}
             data-testid="region-tag"
           >
             <Icon name={REGION_ICON[r]} />
@@ -82,75 +90,121 @@ function Chip({ block, words, lang }: { block: OcrBlock; words: Words; lang: str
   );
 }
 
-function BodyBlock({ block, words, lang }: { block: OcrBlock; words: Words; lang: string }) {
+type Shown = { page: OcrPage; src: string; words: Words; lang: string };
+
+/**
+ * The block cut out of the page image, at about the size it has on the page, for the parts whose
+ * text says little: a logo, a stamp, a formula.
+ */
+function Crop({ block, page, src, alt, lang }: { block: OcrBlock; page: OcrPage; src: string; alt: string; lang: string }) {
+  const pad = Math.max(page.width, page.height) * 0.006;
+  const b = boundsOf(block);
+  const x = Math.max(0, b.x - pad);
+  const y = Math.max(0, b.y - pad);
+  const w = Math.min(page.width - x, b.w + 2 * pad);
+  const h = Math.min(page.height - y, b.h + 2 * pad);
+  if (!src || w <= 0 || h <= 0) return null;
+  return (
+    <div
+      className="relative flex-none overflow-hidden rounded-md border border-hairline bg-white"
+      style={{ aspectRatio: `${w} / ${h}`, width: `clamp(5.5rem, ${Math.min(100, (w / page.width) * 160)}%, 100%)` }}
+      lang={lang}
+      data-testid="crop"
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element -- a part of the page image, data: URLs, static export */}
+      <img
+        className="absolute max-w-none h-auto"
+        src={src}
+        alt={alt}
+        style={{ width: `${(page.width / w) * 100}%`, left: `${(-x / w) * 100}%`, top: `${(-y / h) * 100}%` }}
+      />
+    </div>
+  );
+}
+
+function Strip({ blocks, words, lang, edge }: { blocks: OcrBlock[]; words: Words; lang: string; edge: "header" | "footer" }) {
+  return (
+    <div
+      className={`flex flex-wrap items-start gap-x-3 gap-y-1 py-2 px-3 rounded-md border-l-4 bg-paper-deep text-[.9rem]/[1.75] text-ink-soft ${REGION_EDGE[edge]} ${edge === "header" ? "mb-5" : "mt-5"}`}
+      data-testid={`text-${edge}`}
+    >
+      <Chip block={blocks[0]!} words={words} lang={lang} />
+      <div className="flex-1 min-w-[12rem] text-center">
+        {blocks.map((b, i) => (
+          <p key={i} className="m-0 whitespace-pre-wrap">
+            {b.text}
+          </p>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function BodyBlock({ block, page, src, words, lang }: Shown & { block: OcrBlock }) {
   const r = regionOf(block);
-  if (r === "text") return <p className="m-0 mb-3 whitespace-pre-wrap">{block.text}</p>;
+  if (r === "text")
+    return <p className={`m-0 mb-3 pl-3 border-l-2 whitespace-pre-wrap ${REGION_EDGE.text}`}>{block.text}</p>;
   if (r === "title")
     return (
-      <div className="mb-3" data-testid="text-title">
-        <Chip block={block} words={words} lang={lang} />
-        <p className="m-0 whitespace-pre-wrap font-bold text-[1.15rem]">{block.text}</p>
-      </div>
+      <p
+        className="m-0 mt-5 mb-4 text-center font-bold text-[1.25rem]/[1.8] whitespace-pre-wrap after:block after:w-12 after:h-[3px] after:mx-auto after:mt-1 after:rounded-full after:bg-region-title"
+        data-testid="text-title"
+      >
+        {block.text}
+      </p>
     );
-  const text = r === "stamp" ? (block.ring_text ?? block.text) : block.text;
+  const label = tagLabel(block, words);
+  const crop = r === "table" ? null : <Crop block={block} page={page} src={src} alt={label} lang={lang} />;
   return (
-    <div className="mb-3 pl-3 border-l-2 border-hairline" data-testid={`text-${r}`}>
+    <div className={`mb-4 pl-3 border-l-[3px] ${REGION_EDGE[r]}`} data-testid={`text-${r}`}>
       <Chip block={block} words={words} lang={lang} />
-      {r === "formula" ? (
-        <p className="m-0 text-[.9rem] text-ink-soft" lang={lang}>
-          {words.formulaNote}
-        </p>
-      ) : text ? (
-        <p className="m-0 whitespace-pre-wrap">
-          {r === "stamp" ? (
-            <span className="text-[.85rem] text-ink-soft" lang={lang}>
-              {words.stampText}:{" "}
-            </span>
+      {r === "table" ? (
+        <p className="m-0 text-[.95rem]/[1.85] whitespace-pre-wrap">{block.text}</p>
+      ) : r === "stamp" ? (
+        <div className="flex flex-wrap items-center gap-3">
+          {crop}
+          {block.ring_text || block.text ? (
+            <p className="m-0 flex-1 min-w-[10rem]">
+              <span className="block text-[.8rem]/[1.5] text-ink-soft" lang={lang}>
+                {words.stampText}
+              </span>
+              {block.ring_text || block.text}
+            </p>
           ) : null}
-          {text}
-        </p>
-      ) : null}
+        </div>
+      ) : (
+        <>
+          {crop}
+          {r === "formula" ? (
+            <p className="m-0 mt-1 text-[.85rem]/[1.6] text-ink-soft" lang={lang}>
+              {words.formulaNote}
+            </p>
+          ) : null}
+        </>
+      )}
     </div>
   );
 }
 
 /**
- * The page's text by its parts: header and footer apart from the body, titles marked, a stamp's
- * text, and a note where a formula was found. Page text in Khmer; the labels in `lang`.
+ * The page's text laid out like the page: header and footer in strips at the top and bottom, titles
+ * large and centred, and every part edged in its colour. A logo, a stamp or a formula shows as the
+ * piece of the page it is, with the stamp's ring text and a note that formulas aren't read yet.
+ * Page text in Khmer; the labels in `lang`.
  */
-export function RegionText({ page, words, lang }: { page: OcrPage; words: Words; lang: string }) {
-  const edge = (r: string) => r === "header" || r === "footer";
+export function RegionText({ page, src, words, lang }: Shown) {
   const head = page.results.filter((b) => regionOf(b) === "header");
   const foot = page.results.filter((b) => regionOf(b) === "footer");
-  const body = page.results.filter((b) => !edge(regionOf(b)));
-  const strip = "m-0 text-[.95rem] text-ink-soft whitespace-pre-wrap";
+  const body = page.results.filter((b) => regionOf(b) !== "header" && regionOf(b) !== "footer");
   return (
     <>
-      {head.length ? (
-        <div className="mb-4 pb-3 border-b border-dashed border-hairline" data-testid="text-header">
-          <Chip block={head[0]!} words={words} lang={lang} />
-          {head.map((b, i) => (
-            <p key={i} className={strip}>
-              {b.text}
-            </p>
-          ))}
-        </div>
-      ) : null}
+      {head.length ? <Strip blocks={head} words={words} lang={lang} edge="header" /> : null}
       <div data-testid="text-body">
         {body.map((b, i) => (
-          <BodyBlock key={i} block={b} words={words} lang={lang} />
+          <BodyBlock key={i} block={b} page={page} src={src} words={words} lang={lang} />
         ))}
       </div>
-      {foot.length ? (
-        <div className="mt-4 pt-3 border-t border-dashed border-hairline" data-testid="text-footer">
-          <Chip block={foot[0]!} words={words} lang={lang} />
-          {foot.map((b, i) => (
-            <p key={i} className={strip}>
-              {b.text}
-            </p>
-          ))}
-        </div>
-      ) : null}
+      {foot.length ? <Strip blocks={foot} words={words} lang={lang} edge="footer" /> : null}
     </>
   );
 }

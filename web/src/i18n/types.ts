@@ -32,6 +32,7 @@ export interface Dict {
     status: { checking: string; ok: string; loading: string; offline: string };
     text: string;
     lines: string;
+    parts: string;
     linesHint: string;
     check: string;
     confidence: string;

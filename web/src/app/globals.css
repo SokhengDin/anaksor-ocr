@@ -47,6 +47,7 @@
 @theme inline {
   --animate-line: draw .55s calc(var(--i) * 70ms) cubic-bezier(.6, 0, .3, 1) forwards, show .01s calc(var(--i) * 70ms) forwards;
   --animate-num: show .2s calc(var(--i) * 70ms + .45s) forwards;
+  --animate-part: show .4s calc(var(--i) * 90ms) ease-out forwards;
 }
 
 @layer base {

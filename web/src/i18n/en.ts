@@ -37,6 +37,7 @@ export const en: Dict = {
     status: { checking: "Connecting to the OCR API", ok: "OCR API ready", loading: "OCR API is starting", offline: "OCR API unreachable" },
     text: "Text",
     lines: "Lines",
+    parts: "Parts",
     linesHint: "Point at a line to find it on the page.",
     check: "check",
     confidence: "confidence",

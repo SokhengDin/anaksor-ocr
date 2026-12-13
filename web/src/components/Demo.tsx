@@ -10,7 +10,7 @@ import type { ExportFormat, OcrPage } from "@/lib/types";
 import { btn, btnQuiet, btnSmall, btnToggle, hint, meta, notice, noticeError, panelHead, wrap } from "@/lib/ui";
 import { dicts, kh, type Lang } from "@/i18n";
 import { Icon } from "./Icon";
-import { PageViewer } from "./PageViewer";
+import { PageViewer, type View } from "./PageViewer";
 import { RegionLegend, RegionText } from "./Regions";
 
 const SAMPLE: RecordedPage = { json: "/sample/khmer-notice.json", image: "/sample/khmer-notice.png", name: "khmer-notice.png", type: "image/png" };
@@ -57,7 +57,7 @@ export function Demo({ lang }: { lang: Lang }) {
   const [truncated, setTruncated] = useState<string | null>(null);
   const [active, setActive] = useState<number | null>(null);
   const [fresh, setFresh] = useState(false);
-  const [view, setView] = useState<"lines" | "text">("text");
+  const [view, setView] = useState<View>("parts");
   const [copied, setCopied] = useState(false);
   const [exporting, setExporting] = useState<ExportFormat | null>(null);
   const [over, setOver] = useState(false);
@@ -75,6 +75,7 @@ export function Demo({ lang }: { lang: Lang }) {
     setTruncated(null);
     setActive(null);
     setFresh(draw);
+    if (hasRegions(page)) setView("parts");
   }, []);
 
 
@@ -131,11 +132,13 @@ export function Demo({ lang }: { lang: Lang }) {
       setTruncated(null);
       setActive(null);
       setBusy(true);
+      let first = true;
       try {
         if (!pdf) {
           const page = await readImage(file, ctl.signal);
           setSlots([{ page: 1, result: page }]);
           setFresh(true);
+          if (hasRegions(page)) setView("parts");
         } else {
           await readPdf(
             file,
@@ -146,6 +149,8 @@ export function Demo({ lang }: { lang: Lang }) {
               } else if (ev.type === "page") {
                 setSlots((s) => [...s, { page: ev.page, result: ev }]);
                 setFresh(true);
+                if (first && hasRegions(ev)) setView("parts");
+                first = false;
               } else if (ev.type === "error") {
                 setSlots((s) => [...s, { page: ev.page, failed: true }]);
                 if (ev.fatal) setError(ev.detail);
@@ -205,6 +210,7 @@ export function Demo({ lang }: { lang: Lang }) {
   const imageSrc = page?.image ? `data:image/jpeg;base64,${page.image}` : source.kind === "sample" ? asset(source.sample.image) : "";
   const fullText = page?.text ?? "";
   const regions = page ? hasRegions(page) : false;
+  const shown: View = view === "parts" && !regions ? "text" : view;
   const baseName = (source.kind === "file" ? source.file.name : source.sample.name).replace(/\.[^.]+$/, "");
 
   async function copyText() {
@@ -364,22 +370,31 @@ export function Demo({ lang }: { lang: Lang }) {
                 active={active}
                 onActive={setActive}
                 fresh={fresh}
-                numbered={view === "lines"}
+                view={shown}
                 number={num}
                 label={d.pageImage}
                 words={t.regions}
               />
             </div>
-            {regions ? <RegionLegend page={page} words={t.regions} /> : null}
+            {shown === "parts" ? <RegionLegend page={page} words={t.regions} /> : null}
           </div>
 
           <div className="flex flex-col gap-4 min-w-0">
             <div className={panelHead}>
-              <div className="flex flex-wrap gap-2" role="group" aria-label={`${d.lines} / ${d.text}`}>
-                <button type="button" className={btnToggle} aria-pressed={view === "lines"} onClick={() => setView("lines")}>
+              <div
+                className="flex flex-wrap gap-2"
+                role="group"
+                aria-label={regions ? `${d.parts} / ${d.lines} / ${d.text}` : `${d.lines} / ${d.text}`}
+              >
+                {regions ? (
+                  <button type="button" className={btnToggle} aria-pressed={shown === "parts"} onClick={() => setView("parts")}>
+                    {d.parts}
+                  </button>
+                ) : null}
+                <button type="button" className={btnToggle} aria-pressed={shown === "lines"} onClick={() => setView("lines")}>
                   {d.lines}
                 </button>
-                <button type="button" className={btnToggle} aria-pressed={view === "text"} onClick={() => setView("text")}>
+                <button type="button" className={btnToggle} aria-pressed={shown === "text"} onClick={() => setView("text")}>
                   {d.text}
                 </button>
               </div>
@@ -388,7 +403,7 @@ export function Demo({ lang }: { lang: Lang }) {
               </span>
             </div>
 
-            {view === "lines" ? (
+            {shown === "lines" ? (
               <>
                 <ol className="m-0 p-0 list-none border border-hairline rounded-lg bg-paper" data-testid="lines" lang="km">
                   {page.lines.map((line, i) => {
@@ -432,14 +447,14 @@ export function Demo({ lang }: { lang: Lang }) {
                 </ol>
                 <p className={hint}>{d.linesHint}</p>
               </>
-            ) : regions ? (
+            ) : shown === "parts" ? (
               <div
-                className="max-h-[26rem] overflow-auto m-0 py-[.9rem] px-4 bg-sheet border border-hairline rounded-lg font-text text-[1.05rem]/[1.95]"
-                data-testid="fulltext"
+                className="max-h-[34rem] overflow-auto m-0 py-4 px-[clamp(.9rem,2.5vw,1.5rem)] bg-sheet border border-hairline rounded-lg shadow-[0_12px_28px_-22px_rgba(22,35,46,.45)] font-text text-[1.05rem]/[1.95]"
+                data-testid="parttext"
                 lang="km"
                 tabIndex={0}
               >
-                <RegionText page={page} words={t.regions} lang={t.htmlLang} />
+                <RegionText page={page} src={imageSrc} words={t.regions} lang={t.htmlLang} />
               </div>
             ) : (
               <pre

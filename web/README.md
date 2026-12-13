@@ -27,7 +27,7 @@ bun run lint && bun run typecheck
 bun run build:local                             # out/, calling the API on its own origin (the mock)
 bun run preview                                 # out/ + the mock on one origin: http://127.0.0.1:8090
 bunx playwright install chromium-headless-shell # once: the browser for the smoke test
-bun run e2e                                     # 42 browser checks against out/ + the mock
+bun run e2e                                     # 45 browser checks against out/ + the mock
 ```
 
 `bun run build` makes the site for production, calling `https://ocr-api.sokhengdin.dev`;
@@ -118,7 +118,7 @@ origin in the API's `ALLOWED_ORIGINS`.
 | `src/i18n/` | interface texts, typed: a text missing in one language is a type error |
 | `src/content/docs-km.tsx`, `docs-en.tsx` | the documentation |
 | `src/components/Demo.tsx`, `PageViewer.tsx` | the demo: upload, the page with numbered line boxes, text, exports |
-| `src/components/Regions.tsx`, `src/lib/regions.ts` | page parts: a coloured box and label per block, the legend, the text by parts |
+| `src/components/Regions.tsx`, `src/lib/regions.ts` | page parts: the demo's Parts view (a tinted box and label per block, the legend) and the text laid out by parts, with logos, stamps and formulas cut from the page |
 | `src/lib/api.ts`, `types.ts` | the API client and its types |
 | `src/components/CodeBlock.tsx`, `src/lib/highlight.ts` | code blocks: Shiki at build time, the copy button |
 | `src/components/HeroShots.tsx`, `public/showcase/` | the pile of real pages in the hero |

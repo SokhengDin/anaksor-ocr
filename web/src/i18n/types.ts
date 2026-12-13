@@ -1,3 +1,6 @@
+import type { Region } from "@/lib/regions";
+import type { FigureKind } from "@/lib/types";
+
 /** The real pages shown on the home page; each one is public/showcase/<id>.jpg (or .png, .webp). */
 export type ShowcaseId = "document" | "receipt" | "sign";
 
@@ -29,6 +32,7 @@ export interface Dict {
     status: { checking: string; ok: string; loading: string; offline: string };
     text: string;
     lines: string;
+    parts: string;
     linesHint: string;
     check: string;
     confidence: string;
@@ -53,6 +57,28 @@ export interface Dict {
       fileTooBig: (mb: number) => string;
       exportFailed: (detail: string) => string;
     };
+  };
+  /** The parts of a page: the boxes' legend and labels, and how the text panel names them. */
+  regions: {
+    legend: string;
+    labels: Record<Region, string>;
+    kinds: Record<FigureKind, string>;
+    /** In the text panel, where a formula was found. */
+    formulaNote: string;
+    /** In the text panel, before a stamp's text. */
+    stampText: string;
+  };
+  /** The home page's section on whole documents: a real notice with its parts drawn, and what was tried. */
+  documents: {
+    title: string;
+    lead: string;
+    caption: string;
+    alt: string;
+    open: string;
+    triedTitle: string;
+    tried: string[];
+    notYetTitle: string;
+    notYet: string[];
   };
   features: { title: string; items: { term: string; text: string }[] };
   /** The pile of real pages in the hero: a title on each print, `text` is the photo's alt text. */

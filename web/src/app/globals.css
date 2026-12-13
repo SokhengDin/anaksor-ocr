@@ -16,6 +16,15 @@
   --color-danger: #a3361f;
   --color-hairline: #d5dcd7;
 
+  --color-region-header: #6d3fc0;
+  --color-region-footer: #1f6496;
+  --color-region-title: #c03d0e;
+  --color-region-text: #5d6d78;
+  --color-region-table: #b3195a;
+  --color-region-picture: #47720e;
+  --color-region-stamp: #d11f2e;
+  --color-region-formula: #8a4a0b;
+
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
   --font-text: var(--font-battambang), "Battambang", system-ui, sans-serif;
   --font-display: var(--font-moul), "Moul Light", var(--font-text);
@@ -38,6 +47,7 @@
 @theme inline {
   --animate-line: draw .55s calc(var(--i) * 70ms) cubic-bezier(.6, 0, .3, 1) forwards, show .01s calc(var(--i) * 70ms) forwards;
   --animate-num: show .2s calc(var(--i) * 70ms + .45s) forwards;
+  --animate-part: show .4s calc(var(--i) * 90ms) ease-out forwards;
 }
 
 @layer base {

@@ -3,9 +3,12 @@
 //   bun run mock                         # http://127.0.0.1:8090
 //   bun run dev:mock                     # the dev server, calling the mock
 //
-// It answers every upload with the recorded sample result (a real response of the API for
-// public/sample/khmer-notice.png), streams PDFs as two pages with a pause between them, and
-// returns a placeholder file for exports. MOCK_FAIL=network|413|429|503 makes /ocr fail that way.
+// It answers every image upload with a recorded result that has every kind of page part:
+// scripts/mock/regions-letter.jpg, the sample notice with a printed formula and a round stamp with
+// a signature across it, read by the real models with page parts on (titles, a formula, a stamp
+// with its ring text, a picture block without lines). It streams PDFs as two pages with a pause
+// between them, the real notice in public/showcase/serc (header, logo, table, footers) and that
+// letter, and returns a placeholder file for exports. MOCK_FAIL=network|413|429|503 makes /ocr fail that way.
 // MOCK_SITE=out also serves the built site on the same origin, as ocr.sokhengdin.dev does:
 //   bun run build && bun run preview     # then open http://127.0.0.1:8090
 // Runs on Bun (node:http is all it uses).
@@ -15,8 +18,12 @@ import { dirname, extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const sample = JSON.parse(readFileSync(join(here, "../public/sample/khmer-notice.json"), "utf8"));
-const image = readFileSync(join(here, "../public/sample/khmer-notice.png")).toString("base64");
+const recorded = (json, image) => ({
+  ...JSON.parse(readFileSync(join(here, json), "utf8")),
+  image: readFileSync(join(here, image)).toString("base64"),
+});
+const letter = recorded("mock/regions-letter.json", "mock/regions-letter.jpg");
+const notice = recorded("../public/showcase/serc.json", "../public/showcase/serc.jpg");
 const port = Number(process.env.PORT ?? 8090);
 const fail = process.env.MOCK_FAIL ?? "";
 const site = process.env.MOCK_SITE ? resolve(process.env.MOCK_SITE) : null;
@@ -78,15 +85,14 @@ createServer(async (req, res) => {
     if (fail === "network") return req.socket.destroy();
     if (fail) return json(res, Number(fail), { detail: `mock failure ${fail}` });
     await sleep(600);
-    // the real API sends the page back as JPEG; the PNG sample is fine for an <img> data: URL too
-    return json(res, 200, { ...sample, image });
+    return json(res, 200, letter);
   }
   if (url.pathname === "/ocr/pdf") {
     res.writeHead(200, { "Content-Type": "application/x-ndjson", "Cache-Control": "no-store", ...cors });
     res.write(JSON.stringify({ type: "meta", pages: 2, first: 1, last: 2, total_pages: 2, truncated: false }) + "\n");
-    for (const page of [1, 2]) {
+    for (const [i, result] of [notice, letter].entries()) {
       await sleep(900);
-      res.write(JSON.stringify({ type: "page", page, ...sample, image }) + "\n");
+      res.write(JSON.stringify({ type: "page", page: i + 1, ...result }) + "\n");
     }
     res.end(JSON.stringify({ type: "done", pages: 2, time: 1.8 }) + "\n");
     return;

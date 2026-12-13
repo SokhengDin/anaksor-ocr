@@ -15,6 +15,13 @@ import { chromium } from "playwright";
 const web    = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SAMPLE = join(web, "public/sample/khmer-notice.png");
 
+interface Recorded { text: string; lines: unknown[]; results: { type?: string; lines: number[]; ring_text?: string; ocr_text?: string }[] }
+const recorded = (path: string) => JSON.parse(readFileSync(join(web, path), "utf8")) as Recorded;
+/** What the mock answers an image upload with: a page with every kind of part, some without lines. */
+const LETTER = recorded("scripts/mock/regions-letter.json");
+/** The real notice on the home page, and the mock's first PDF page. */
+const NOTICE = recorded("public/showcase/serc.json");
+
 /** A valid PDF of `pages` blank A4 pages: enough for the page stream, no fixture file needed. */
 function blankPdf(pages: number): Buffer {
   const kids = Array.from({ length: pages }, (_, i) => `${i + 3} 0 R`).join(" ");
@@ -90,7 +97,22 @@ const BOX        = `${LINE} polygon`;
 const ROWS       = "[data-testid=lines] > li";
 const ROW        = "[data-testid=line-row]";
 const FULLTEXT   = "[data-testid=fulltext]";
+const PARTTEXT   = "[data-testid=parttext]";
+const PRESSED    = '#demo button[aria-pressed="true"]';
 const BAND_TABLE = "[data-testid=band] table";
+const REGION     = `${VIEWER} [data-testid=region]`;
+const LEGEND     = "#demo [data-testid=legend-item]";
+const DOCUMENTS  = "[data-testid=documents]";
+
+/** The regions drawn in the demo, by kind, and whether each one has a visible box. */
+async function drawnRegions(page: import("playwright").Page) {
+  return page.locator(REGION).evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect();
+      return { region: el.getAttribute("data-region"), lines: Number(el.getAttribute("data-lines")), visible: r.width > 4 && r.height > 4 };
+    }),
+  );
+}
 
 const browser = await chromium.launch();
 try {
@@ -118,6 +140,8 @@ try {
   await page.waitForSelector('[role=status][data-state="ok"]', { timeout: 10000 });
   check("API status: ready", (await page.textContent("[role=status]"))?.includes("រួចរាល់"));
   check("line numbers in Khmer digits", (await page.textContent(`${ROWS}:nth-child(11) [data-testid=line-num]`))?.trim() === "១១");
+  check("a result without page parts: no part boxes, no legend",
+    (await page.locator(REGION).count()) === 0 && (await page.locator(LEGEND).count()) === 0);
 
   await page.hover(`${ROWS}:nth-child(3) ${ROW}`);
   check("hovering row 3 highlights box 3", (await page.locator(LINE).nth(2).getAttribute("data-active")) === "");
@@ -133,18 +157,65 @@ try {
   await page.click("[data-testid=shot-receipt] [data-testid=shot-link]");
   await page.waitForFunction(([sel, n]) => document.querySelectorAll(sel as string).length === n, [ROWS, receiptLines] as const, { timeout: 5000 });
   check(`print opens in the demo: receipt, ${receiptLines} rows`, /\/showcase\/receipt\.jpg\?v=[0-9a-f]{12}$/.test((await page.locator(`${VIEWER} img`).getAttribute("src")) ?? ""));
+  // whole documents: the real notice with its parts drawn, opening in the demo
+  check(`documents: the notice shows its ${NOTICE.results.length} parts`,
+    (await page.locator(`${DOCUMENTS} [data-testid=region]`).count()) === NOTICE.results.length);
+  check("documents: header, logo, table and footer in the legend",
+    (await page.locator(`${DOCUMENTS} [data-testid=legend-item]`).evaluateAll((els) => els.map((e) => e.getAttribute("data-region"))))
+      .join(",") === "header,text,table,picture,footer");
+  check("documents: tags in Khmer", (await page.locator(`${DOCUMENTS} [data-testid=region-tag]`).allTextContents()).includes("ក្បាលទំព័រ (header)"));
+  await page.click(`${DOCUMENTS} [data-testid=shot-link]`);
+  await page.waitForFunction(([sel, n]) => document.querySelectorAll(sel as string).length === n, [REGION, NOTICE.results.length] as const, { timeout: 5000 });
+  check("documents: the notice opens in the demo on its parts, with its legend, without line boxes",
+    (await page.textContent(PRESSED))?.trim() === "ផ្នែក" && (await page.locator(LEGEND).count()) === 5 && (await page.locator(LINE).count()) === 0);
+  check("parts view: header and footer apart from the body",
+    (await page.textContent(`${PARTTEXT} [data-testid=text-header]`))?.includes("ព្រះរាជាណាចក្រកម្ពុជា") === true &&
+    (await page.textContent(`${PARTTEXT} [data-testid=text-footer]`))?.includes("Address") === true &&
+    !(await page.textContent(`${PARTTEXT} [data-testid=text-body]`))?.includes("Address"));
+  check("parts view: the logo shown as the piece of the page it is",
+    (await page.locator(`${PARTTEXT} [data-testid=text-picture] [data-testid=crop] img`).count()) === 1);
+  await page.click('button[aria-pressed]:has-text("អត្ថបទ")');
+  check("text view on a page with parts: line boxes and the page text, no parts",
+    (await page.locator(LINE).count()) === NOTICE.lines.length && (await page.locator(REGION).count()) === 0 &&
+    (await page.locator(LEGEND).count()) === 0 && (await page.textContent(FULLTEXT))?.includes("ព្រះរាជាណាចក្រកម្ពុជា") === true);
+  await page.click('button[aria-pressed]:has-text("បន្ទាត់")');
+
   check("Khmer page has no accuracy table", (await page.locator(BAND_TABLE).count()) === 0);
   check("code is highlighted", (await page.locator("pre.shiki span[style*=color]").count()) > 5);
 
   // reading an image, then its text and downloads
   await page.setInputFiles('input[type="file"]', SAMPLE);
   await page.waitForSelector("[data-testid=sample-note]", { state: "detached", timeout: 10000 });
-  await page.waitForSelector(BOX, { timeout: 60000 });
-  check("uploaded image: result shown", (await page.locator(ROWS).count()) > 0);
+  await page.waitForSelector(REGION, { timeout: 60000 });
+  check("uploaded image with parts: opens on its parts", (await page.textContent(PRESSED))?.trim() === "ផ្នែក");
 
+  // page parts: one box per block, coloured by kind, also for blocks without lines
+  const drawn = await drawnRegions(page);
+  check(`page parts: ${LETTER.results.length} boxes, one per block`, drawn.length === LETTER.results.length);
+  const empty = drawn.filter((r) => r.lines === 0);
+  check("page parts: blocks without lines still show their box",
+    empty.length === LETTER.results.filter((b) => b.lines.length === 0).length && empty.length > 0 && empty.every((r) => r.visible),
+    empty.map((r) => r.region).join(", "));
+  check("page parts: stamp, picture and formula drawn", ["stamp", "picture", "formula"].every((k) => drawn.some((r) => r.region === k)));
+  const legend = await page.locator(LEGEND).evaluateAll((els) => els.map((e) => e.getAttribute("data-region")));
+  check("legend: one entry per kind on the page", legend.join(",") === "title,text,picture,stamp,formula", legend.join(","));
+  check("legend: labels in Khmer with an icon each",
+    (await page.textContent(`${LEGEND}[data-region=stamp]`))?.trim() === "ត្រា" && (await page.locator(`${LEGEND} svg`).count()) === legend.length);
+
+  const ring = LETTER.results.find((b) => b.type === "seal")?.ring_text ?? "";
+  const formula = LETTER.results.find((b) => b.type === "formula")?.ocr_text ?? "";
+  check("parts view: titles marked", (await page.locator(`${PARTTEXT} [data-testid=text-title]`).count()) > 0);
+  check("parts view: the stamp as a picture, with its text",
+    Boolean(ring) && (await page.textContent(`${PARTTEXT} [data-testid=text-stamp]`))?.includes(ring) === true &&
+    (await page.locator(`${PARTTEXT} [data-testid=text-stamp] [data-testid=crop]`).count()) === 1);
+  check("parts view: formula as a picture, found, not read",
+    (await page.textContent(`${PARTTEXT} [data-testid=text-formula]`))?.includes("មិនទាន់អាន") === true &&
+    (await page.locator(`${PARTTEXT} [data-testid=text-formula] [data-testid=crop]`).count()) === 1 &&
+    !(await page.textContent(PARTTEXT))?.includes(formula.split("\n")[0]!));
   await page.click('button[aria-pressed]:has-text("អត្ថបទ")');
   check("text view shows the page text", (await page.textContent(FULLTEXT))?.includes("ព្រះរាជាណាចក្រកម្ពុជា"));
   await page.click('button[aria-pressed]:has-text("បន្ទាត់")');
+  check("lines view: the uploaded page's lines", (await page.locator(ROWS).count()) === LETTER.lines.length);
 
   const [txt] = await Promise.all([page.waitForEvent("download"), page.click('button:has-text("ទាញយក .txt")')]);
   check(".txt download has the text", readFileSync((await txt.path())!, "utf8").includes("ព្រះរាជាណាចក្រកម្ពុជា"));
@@ -171,6 +242,9 @@ try {
   await page.waitForSelector(BOX);
   check("English page", (await page.getAttribute("html", "lang")) === "en" && (await page.textContent("#h-demo")) === "Read a page");
   check("English page has the accuracy table", (await page.locator(BAND_TABLE).count()) === 1);
+  check("English: the notice's parts labelled in English",
+    (await page.locator(`${DOCUMENTS} [data-testid=legend-item]`).allTextContents()).map((s) => s.trim()).join(",") ===
+      "Header,Text,Table,Logo or picture,Footer");
   for (const [path, h1] of [["/docs/", "ឯកសារណែនាំ"], ["/en/docs/", "Documentation"]] as const) {
     await page.goto(`${BASE}${path}`);
     check(`docs ${path}`, (await page.textContent("h1")) === h1 && (await page.locator("[data-testid=doc-section]").count()) > 0);

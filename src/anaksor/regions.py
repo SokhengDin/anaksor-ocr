@@ -13,7 +13,8 @@ and give the block a ``role``. Object regions become blocks of their own:
     table    table                  its lines' text, no structure (no html)
 
 A line belongs to the smallest region holding its centre; a block splits where its lines
-change region. No torch here: only the boxes are used.
+change region. A footnote level with the footer or below it is footer. No torch here: only
+the boxes are used.
 """
 
 from __future__ import annotations
@@ -163,6 +164,22 @@ def _left(blk) -> float:
     return min(p[0] for p in blk["box"])
 
 
+FOOTER_SLACK = 0.01
+
+
+def footnotes_in_footer(blocks: list[dict], height: int) -> None:
+    """A footnote that starts at or below the top of the page's footer is part of that footer:
+    the layout model can call one column of a two-column footer a footnote. Footnotes above
+    the footer stay footnotes."""
+    tops = [_top(b) for b in blocks if b.get("role") == "footer"]
+    if not tops:
+        return
+    floor = min(tops) - FOOTER_SLACK * height
+    for b in blocks:
+        if b.get("role") == "footnote" and _top(b) >= floor:
+            b["role"] = "footer"
+
+
 def merge_regions(res: dict, regions: list[dict], width: int, height: int) -> dict:
     """Give text blocks their role and add object blocks (figure, seal, formula, table), in
     reading order. ``res`` is an OCR result; changed in place. Every line stays in
@@ -214,6 +231,7 @@ def merge_regions(res: dict, regions: list[dict], width: int, height: int) -> di
         out.insert(pos, ob)
         objects[k] = ob
 
+    footnotes_in_footer(out, height)
     for blk in out:
         text = "\n".join(lines[i]["text"] for i in blk["lines"])
         if blk["type"] in ("figure", "seal"):

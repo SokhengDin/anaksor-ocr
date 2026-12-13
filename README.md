@@ -207,6 +207,8 @@ With regions on, every block has a `type`; without them the result is the same a
 
 - A line belongs to the smallest region holding its centre, and a block splits where its lines
   change region, so a header the reading order glued to a title comes out on its own.
+- A footnote level with the footer is footer, and so is body text set apart at the foot of a
+  portrait page (a letterhead's address and phone number) that the model left untagged.
 - Regions below their score floor are ignored: 0.6 for formulas, 0.5 for the rest.
 - `result["text"]` leaves formulas out; their reading stays in `ocr_text` and in `lines`.
 - Word export: one section per page; header, footer and page-number blocks go into that page's
@@ -241,7 +243,7 @@ data["fields"]      # {"surname": "SOK", "birth_date": "1990-01-15", "document_n
 
 | Key | Value |
 |---|---|
-| `kind` | `passport` (TD3 machine-readable zone, or a passport title with its fields), `id_card` (TD1/TD2 zone, or a card title with its fields), `form` (much of the text is label: value pairs), else `document` |
+| `kind` | `passport` (TD3 machine-readable zone, or a passport title with its fields), `id_card` (TD1/TD2 zone, or a card title with its fields), `form` (much of the body is label: value pairs, more of them than table rows), else `document` |
 | `fields` | passport and ID card: `document_code`, `issuing_country`, `document_number`, `surname`, `given_names`, `name`, `name_latin`, `nationality`, `birth_date`, `sex`, `height_cm`, `place_of_birth`, `address`, `issue_date`, `expiry_date`, `marks`, as far as the card prints them |
 | `mrz` | the machine-readable zone: its fields, each check digit's verdict, and `valid` |
 | `pairs` | every label: value pair (`label`, `value`, `page`, `lines`) with the `section` it falls in |
@@ -255,9 +257,13 @@ data["fields"]      # {"surname": "SOK", "birth_date": "1990-01-15", "document_n
   misread for each other are put back field by field. A zone whose check digits all hold
   overrides the printed values; otherwise it only fills gaps.
 - Pairs: `label: value`, `label ៖ value`, dotted leaders, a value far to the right (another
-  part or line at the same height), several pairs on one line, and values that wrap.
-- Sections: ក្បាល > ជំពូក > ផ្នែក > មាត្រា (and Part, Chapter, Section, Article), numbered
-  headings by depth; running heads and page numbers are left out.
+  part or line at the same height), several pairs on one line, and values that wrap. Each
+  pair's section is the nearest heading above it, in its own column first.
+- Sections: ក្បាល > ជំពូក > ផ្នែក > មាត្រា (and Part, Chapter, Section, Article), then
+  lettered headings ("ក.", "A."), then numbered ones by depth ("1.", "2.3"); running heads and
+  page numbers are left out.
+- A value the detector misses can't be paired. Small or isolated text (an invoice number set
+  apart) is found with a second detection scale: `ocr(image, scales=(1.0, 1.6))`.
 
 Limits: no signatures, checkboxes or handwriting; no LaTeX for formulas; a misread value stays
 misread.

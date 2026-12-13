@@ -13,8 +13,9 @@ and give the block a ``role``. Object regions become blocks of their own:
     table    table                  its lines' text, no structure (no html)
 
 A line belongs to the smallest region holding its centre; a block splits where its lines
-change region. A footnote level with the footer or below it is footer. No torch here: only
-the boxes are used.
+change region. A footnote level with the footer or below it is footer, and so is body text
+set apart at the foot of a portrait page (footer_by_position). No torch here: only the boxes
+are used.
 """
 
 from __future__ import annotations
@@ -164,7 +165,40 @@ def _left(blk) -> float:
     return min(p[0] for p in blk["box"])
 
 
+def _bottom(blk) -> float:
+    return max(p[1] for p in blk["box"])
+
+
 FOOTER_SLACK = 0.01
+FOOTER_BAND = 0.15
+FOOTER_GAP = 0.05
+PORTRAIT = 1.2
+EDGE_ROLES = ("header", "footer", "page_number", "footnote")
+
+
+def footer_by_position(blocks: list[dict], width: int, height: int) -> None:
+    """Text the layout model left as body at the foot of a portrait page is footer: it starts in
+    the page's bottom 15%, no body text or table is level with it or below it, and it stands at
+    least 5% of the page below the body (a letterhead's address, a phone number). Cards and
+    landscape pages are left alone."""
+    if height < PORTRAIT * width:
+        return
+    low = [b for b in blocks if b.get("role") == "text" and _top(b) >= (1 - FOOTER_BAND) * height]
+    if not low:
+        return
+    first = min(_top(b) for b in low)
+    body = [
+        b
+        for b in blocks
+        if all(b is not c for c in low)
+        and (b.get("type") == "table" or b.get("type", "text") == "text" and b.get("role") not in EDGE_ROLES)
+    ]
+    if any(_bottom(b) > first for b in body):
+        return
+    if first - max((_bottom(b) for b in body), default=0.0) < FOOTER_GAP * height:
+        return
+    for b in low:
+        b["role"] = "footer"
 
 
 def footnotes_in_footer(blocks: list[dict], height: int) -> None:
@@ -231,6 +265,7 @@ def merge_regions(res: dict, regions: list[dict], width: int, height: int) -> di
         out.insert(pos, ob)
         objects[k] = ob
 
+    footer_by_position(out, width, height)
     footnotes_in_footer(out, height)
     for blk in out:
         text = "\n".join(lines[i]["text"] for i in blk["lines"])

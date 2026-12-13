@@ -63,9 +63,7 @@ ANLONG VENG
 ចំការឫស្សី ផាយ សុខុម
 ```
 
-Passports, ID cards, forms, tables, formulas and documents, as data with
-[`anaksor.fields`](#fields). These are made-up specimens (invented people and numbers, the test
-state UTO), photographed on a desk.
+Made-up specimen documents, photographed, read with [`anaksor.fields`](#fields):
 
 <table>
   <tr>
@@ -74,9 +72,9 @@ state UTO), photographed on a desk.
     <td width="33%"><img src="https://raw.githubusercontent.com/SokhengDin/anaksor-ocr/master/docs/images/sample-form.jpg" alt="A photographed Khmer form in three sections with 17 detected lines boxed"></td>
   </tr>
   <tr>
-    <td>A passport: 15 lines; every zone value proved by its check digits</td>
-    <td>An ID card: 8 lines on the front, the zone on the back</td>
-    <td>A form: 17 lines, as label and value pairs in three sections</td>
+    <td>Passport</td>
+    <td>ID card</td>
+    <td>Form</td>
   </tr>
   <tr>
     <td><img src="https://raw.githubusercontent.com/SokhengDin/anaksor-ocr/master/docs/images/sample-table.jpg" alt="A photographed Khmer invoice at a slant with 14 detected lines boxed"></td>
@@ -84,14 +82,13 @@ state UTO), photographed on a desk.
     <td><img src="https://raw.githubusercontent.com/SokhengDin/anaksor-ocr/master/docs/images/sample-document-p1.jpg" alt="The first page of a photographed Khmer document with 12 detected lines boxed"></td>
   </tr>
   <tr>
-    <td>An invoice at a slant: 14 lines, as a table row by row</td>
-    <td>A formula page: 8 lines; two formulas with their numbers</td>
-    <td>A document: 12 lines on page 1, as an outline of chapters and articles</td>
+    <td>Invoice table</td>
+    <td>Formulas</td>
+    <td>Document</td>
   </tr>
 </table>
 
-The passport, as data. `-f fields` prints the document's kind and fields as JSON; here `jq`
-keeps the parts a KYC check reads first:
+The passport, as JSON:
 
 ```console
 $ anaksor --regions docs/samples/passport-0-page.photo.jpg -f fields | jq '{kind, fields, warnings, mrz_valid: .mrz.valid}'
@@ -122,8 +119,7 @@ $ anaksor --regions docs/samples/passport-0-page.photo.jpg -f fields | jq '{kind
 }
 ```
 
-The printed surname was misread as SAC; the field keeps the machine-readable zone's SAO and
-the disagreement comes back as a warning to review. The same from Python:
+From Python:
 
 ```python
 import anaksor
@@ -134,7 +130,7 @@ data["kind"], data["fields"]["document_number"], data["mrz"]["valid"]
 # ('passport', 'K64759382', True)
 ```
 
-Each page above, its full result and how to make more are in [`docs/samples/`](docs/samples/).
+More samples: [`docs/samples/`](docs/samples/).
 
 ## Accuracy, speed and limitations
 
@@ -302,65 +298,46 @@ labels and box counts, boxes within 0.001 px on 20 checked pages).
 
 ## Fields
 
-`anaksor.fields.extract` turns OCR results into data: what kind of document it is and what it
-says. It takes one page or several (an ID card's front and back, a long form, a whole
-document), and also the OCR API's JSON. Tables and formulas need page regions; the rest works
-without them, better with.
+`anaksor.fields.extract` turns OCR results into data: the kind of document and its fields. It
+takes one page or several (an ID card's front and back, a whole document).
 
-```python
-pages = anaksor.OCR(regions=True).read("card.jpg")
-data = anaksor.fields.extract(pages)
-data["kind"]        # "passport", "id_card", "form" or "document"
-data["fields"]      # {"surname": "SOK", "birth_date": "1990-01-15", "document_number": ...}
+```bash
+anaksor --regions passport.jpg -f fields
 ```
 
-What it returns for each kind of document is pictured under [What it reads](#what-it-reads).
+```python
+pages = anaksor.OCR(regions=True).read("passport.jpg")
+data = anaksor.fields.extract(pages)
+data["kind"]        # "passport", "id_card", "form" or "document"
+data["fields"]      # {"surname": "SAO", "birth_date": "1972-07-15", ...}
+data["warnings"]    # [] when nothing needs a second look
+```
 
 | Key | Value |
 |---|---|
-| `schema` | `1`; a key's meaning changes only with a new number |
-| `kind` | `passport` (TD3 machine-readable zone, or a passport title with its fields), `id_card` (TD1/TD2 zone, or a card title with its fields), `form` (much of the body is label: value pairs, more of them than table rows), else `document` |
-| `fields` | passport and ID card: `document_code`, `issuing_country`, `document_number`, `surname`, `given_names`, `name`, `name_latin`, `nationality`, `birth_date`, `sex`, `height_cm`, `place_of_birth`, `address`, `issue_date`, `expiry_date`, `marks`, as far as the card prints them |
-| `details` | per field: `value`, `source` (`mrz` or `printed`), the `printed` and `mrz` values, `check` (its check digit: `True`, `False`, `None` when unreadable), `agree` (printed and zone the same?), `score` (the lowest recogniser confidence of its lines) |
-| `warnings` | what a KYC check should look at, each `{"code", ...}`: `no_mrz`, `mrz_check_failed` and `mrz_check_unreadable` (+ `check`), `names_guessed`, `missing` (+ `field`), `fields_disagree` (+ `field`, `printed`, `mrz`), `low_confidence` (+ `field`, `score` under 0.85; not for a zone value its check digits prove), `expired` (+ `expiry_date`) |
-| `mrz` | the machine-readable zone: its fields, each check digit's verdict, and `valid` |
-| `pairs` | every label: value pair (`label`, `value`, `page`, `lines`, `score`) with the `section` it falls in |
-| `sections` | headings in order: `title`, `level` (0 is the document's title), `page`, `text` |
-| `tables` | each table's `rows` of cell texts, from the line parts or from the API's table `html` |
-| `formulas` | each formula's `box`, `number` ("(1)" beside it), `ocr_text`, `inline`; `latex` is `None` |
+| `schema` | `1` |
+| `kind` | `passport`, `id_card`, `form` or `document` |
+| `fields` | `document_number`, `surname`, `given_names`, `nationality`, `birth_date`, `sex`, `expiry_date`, `address`, ... |
+| `details` | per field: `value`, `source` (`mrz` or `printed`), `check`, `agree`, `score` |
+| `warnings` | `no_mrz`, `mrz_check_failed`, `mrz_check_unreadable`, `names_guessed`, `missing`, `fields_disagree`, `low_confidence`, `expired` |
+| `mrz` | the machine-readable zone, its check digits and `valid` |
+| `pairs` | every `label: value` pair |
+| `sections` | headings in order, with their text |
+| `tables` | each table's rows |
+| `formulas` | each formula's box and number |
 
-- Printed labels are Khmer, English or both ("នាមត្រកូល / Surname") and match loosely, so a
-  misread letter still finds its field. Dates become ISO dates, sex `M` or `F`.
-- Machine-readable zones (ICAO 9303) are read with their check digits; letters and digits
-  misread for each other are put back field by field. Fillers (`<`) the recogniser drops,
-  merges or reads as other marks don't shift the fields: each is read from its own end of
-  the line.
-- Each field takes the zone's value when its check digit holds; names, sex and codes, which
-  have none, take it when every check digit holds; otherwise the printed value. Where the
-  two differ, `warnings` says so.
-- Pairs: `label: value`, `label ៖ value`, dotted leaders, a value far to the right (another
-  part or line at the same height), several pairs on one line, and values that wrap. Each
-  pair's section is the nearest heading above it, in its own column first.
-- Sections: ក្បាល > ជំពូក > ផ្នែក > មាត្រា (and Part, Chapter, Section, Article), then
-  lettered headings ("ក.", "A."), then numbered ones by depth ("1.", "2.3"); running heads and
-  page numbers are left out.
-- A value the detector misses can't be paired. Small or isolated text (an invoice number set
-  apart) is found with a second detection scale: `ocr(image, scales=(1.0, 1.6))`.
+- Labels can be Khmer, English or both. Dates come back as ISO dates.
+- Zone values are used when their check digits hold, otherwise the printed value.
+- Small text: add a second detection scale, `ocr(image, scales=(1.0, 1.6))`.
 
-- Tables: rows of a page photographed at a slant are straightened first.
-
-Limits: no signatures, checkboxes or handwriting; no LaTeX for formulas; a misread value stays
-misread. It reads what a document says; it does not tell a genuine document from a forged one,
-or its holder from someone else.
+Limits: no signatures, checkboxes or handwriting; no LaTeX. It reads a document; it does not
+tell a real one from a fake.
 
 ### Measured on synthetic documents
 
-`tools/synthetic.py` makes documents with known answers (made-up people and numbers, the test
-state UTO, every page marked SPECIMEN), reads each one clean, scanned, photographed on a desk,
-at half resolution and with glare, and scores `extract` check by check. Five of each kind, one
-detection scale; the share of checks right:
+Made-up documents, five of each kind; the share of checks right:
 
-| Kind | clean | scan | photo | low | glare |
+| Kind | clean | scan | photo | half size | glare |
 |---|---|---|---|---|---|
 | passport | 100% | 100% | 100% | 94% | 100% |
 | ID card (front and back) | 95% | 100% | 100% | 98% | 95% |
@@ -369,11 +346,7 @@ detection scale; the share of checks right:
 | formula page | 100% | 100% | 100% | 100% | 100% |
 | two-page document | 98% | 100% | 95% | 100% | 98% |
 
-What still fails: a Khmer vowel at the very end of a line is sometimes dropped ("ដារា" read
-"ដារ"); a TD1 composite check digit next to a run of fillers is unreadable (`None`, and a
-`mrz_check_unreadable` warning) while the number and both dates verify; a passport's zone at
-half resolution; a chapter heading whose number and name aren't joined. Pages, results and the
-full report: [`docs/samples/`](docs/samples/).
+Full report: [`docs/samples/report.md`](docs/samples/report.md).
 
 ```bash
 python tools/synthetic.py make  bench --count 5      # needs Chromium (Playwright's headless shell)

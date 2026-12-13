@@ -57,6 +57,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--pad-y", type=float, help="line crop margin above and below, fraction of line height")
     p.add_argument("--pad-x", type=float, help="line crop margin left and right")
     p.add_argument("--min-score", type=float, default=0.5, help="drop lines read below this confidence")
+    p.add_argument(
+        "--regions",
+        action="store_true",
+        help="find page regions: header, footer, titles, logos, stamps, formulas, tables (126 MB model, ~2.5 s a page on CPU)",
+    )
     p.add_argument("--highlight-low", action="store_true", help="Word: highlight low-confidence lines")
     p.add_argument("--fetch-models", action="store_true", help="download the model weights and exit")
     p.add_argument("--version", action="version", version=f"anaksor {__version__}")
@@ -76,13 +81,16 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
-    from .models import DET_DEFAULT, REC_DEFAULT, WeightsError, load_spec, resolve_weights
+    from .models import DET_DEFAULT, LAYOUT_DEFAULT, REC_DEFAULT, WeightsError, load_spec, resolve_weights
 
     if args.fetch_models:
         try:
             from .runtime import choose_backend
 
-            for name, w in ((DET_DEFAULT, args.det_weights), (REC_DEFAULT, args.rec_weights)):
+            models = [(DET_DEFAULT, args.det_weights), (REC_DEFAULT, args.rec_weights)]
+            if args.regions:
+                models.append((LAYOUT_DEFAULT, None))
+            for name, w in models:
                 fmt = choose_backend(args.backend, w)
                 print(f"{name}: {resolve_weights(load_spec(name), w, fmt=fmt)}")
         except WeightsError as e:
@@ -114,6 +122,7 @@ def main(argv: list[str] | None = None) -> int:
             pad_y=args.pad_y,
             pad_x=args.pad_x,
             min_rec_score=args.min_score,
+            regions=args.regions,
         )
     except (WeightsError, ValueError, ImportError) as e:
         print(f"anaksor: {e}", file=sys.stderr)
@@ -122,7 +131,7 @@ def main(argv: list[str] | None = None) -> int:
     status = 0
     for src in args.inputs:
         try:
-            pages = ocr.read(src, pages=args.pages, dpi=args.dpi, keep_images=fmt == "pdf")
+            pages = ocr.read(src, pages=args.pages, dpi=args.dpi, keep_images=fmt == "pdf" or (fmt == "docx" and args.regions))
         except (InputError, ImportError) as e:
             print(f"anaksor: {src}: {e}", file=sys.stderr)
             status = 1

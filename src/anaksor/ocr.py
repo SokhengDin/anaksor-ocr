@@ -12,6 +12,7 @@ from .geometry import drop_contained, expand_quad, order_quad, quad_size, warp_c
 from .inputs import PDF_DPI, is_pdf, load_image, pdf_pages
 from .layout import layout
 from .longline import line_windows, stitch
+from .regions import merge_regions, page_text, read_seal
 
 
 class OCR:
@@ -30,6 +31,9 @@ class OCR:
     height (default: the recognition model's own). min_rec_score: lines read with less
     confidence are dropped. try_vertical: tall boxes are also read rotated;
     try_180: every box is also read upside down.
+    regions: also run the layout model (a 126 MB download): blocks get a ``type`` and text
+    blocks a ``role`` (see anaksor.regions). layout_detector: a ready ``LayoutDetector``
+    (turns regions on); layout_weights: its weights file.
     """
 
     def __init__(
@@ -46,7 +50,15 @@ class OCR:
         min_rec_score: float = 0.5,
         try_vertical: bool = True,
         try_180: bool = False,
+        regions: bool = False,
+        layout_detector=None,
+        layout_weights=None,
     ):
+        if layout_detector is None and regions:
+            from .layout_detector import LayoutDetector
+
+            layout_detector = LayoutDetector(weights=layout_weights, device=device, backend=backend)
+        self.layout_detector = layout_detector
         if detector is None:
             from .detector import Detector
 
@@ -118,8 +130,30 @@ class OCR:
         the image after EXIF rotation."""
         t0 = time.time()
         img = np.asarray(load_image(image))
-        min_rec_score = self.min_rec_score if min_rec_score is None else min_rec_score
+        kw = dict(
+            box_thresh=box_thresh,
+            thresh=thresh,
+            unclip_ratio=unclip_ratio,
+            scales=scales,
+            min_rec_score=min_rec_score,
+            pad_y=pad_y,
+            pad_x=pad_x,
+        )
+        result = self._read(img, t0, **kw)
+        if self.layout_detector is None:
+            return result
+        t1 = time.time()
+        merge_regions(result, self.layout_detector(img), result["width"], result["height"])
+        for blk in result["blocks"]:
+            if blk["type"] == "seal":
+                read_seal(blk, img, lambda strip: self._read(strip, time.time(), **kw))
+        result["text"] = page_text(result["blocks"])
+        result["time"]["regions"] = round(time.time() - t1, 3)
+        result["time"]["total"] = round(time.time() - t0, 3)
+        return result
 
+    def _read(self, img, t0, *, box_thresh, thresh, unclip_ratio, scales, min_rec_score, pad_y, pad_x) -> dict:
+        min_rec_score = self.min_rec_score if min_rec_score is None else min_rec_score
         det = self.detector.detect(img, box_thresh=box_thresh, thresh=thresh, unclip_ratio=unclip_ratio, scales=scales)
         t_det = time.time() - t0
         quads = [order_quad(b) for b in det["boxes"]]

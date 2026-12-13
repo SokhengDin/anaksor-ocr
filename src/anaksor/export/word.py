@@ -9,6 +9,10 @@
 * receipts and forms: a value far to the right of its label, at the right margin, goes
   after a right-aligned tab stop, so prices line up on the right as on the paper;
 * one Word page per input page.
+
+With page regions (``OCR(regions=True)``): one section per page, its header, footer and
+page-number blocks in that section's Word header and footer; titles as headings; figures,
+stamps and formulas cropped from the page image (needs "image") as pictures.
 """
 
 from __future__ import annotations
@@ -63,11 +67,19 @@ def _max_gap(quads) -> float:
     return max([b[0] - a[1] for a, b in zip(xs, xs[1:])] or [0.0])
 
 
+PICTURE_TYPES = ("figure", "seal", "formula")
+
+
+def _picture(b) -> dict:
+    r = [min(p[0] for p in b["box"]), min(p[1] for p in b["box"]), max(p[0] for p in b["box"]), max(p[1] for p in b["box"])]
+    return {"picture": r, "kind": b.get("kind") or b["type"], "lines": []}
+
+
 def _blocks_layout(page):
-    """Per block: dict(lines, heading level, alignment, indents, reflow, size)."""
+    """Per block: dict(lines, heading level, role, alignment, indents, reflow, size), or a picture."""
     lines = page["lines"]
     if not lines:
-        return []
+        return [_picture(b) for b in page["blocks"] if b.get("type") in PICTURE_TYPES]
     geo = [line_geometry(l["quads"]) for l in lines]
     hs = np.array([g[3] for g in geo])
     med = float(np.median(hs)) or 1.0
@@ -77,6 +89,9 @@ def _blocks_layout(page):
     aw = max(ax1 - ax0, 1.0)
     out = []
     for b in page["blocks"]:
+        if b.get("type") in PICTURE_TYPES:
+            out.append(_picture(b))
+            continue
         idx = [i for i in b["lines"] if lines[i].get("text", "").strip()]
         if not idx:
             continue
@@ -99,10 +114,14 @@ def _blocks_layout(page):
         gapped = any(_max_gap(lines[i]["quads"]) > 2.5 * hs[i] for i in idx)  # label ...... value
         reflow = len(idx) >= 2 and full >= 0.6 * (len(idx) - 1) and align == "left" and not gapped
         first = (float(x0s[idx[0]]) - bx0) / aw if reflow and x0s[idx[0]] - bx0 > bh else 0.0
+        role = b.get("role", "text")
+        if role in ("title", "doc_title") and not heading:
+            heading = 1 if role == "doc_title" else 2
         out.append(
             {
                 "lines": idx,
                 "heading": heading,
+                "role": role,
                 "align": align,
                 "reflow": reflow,
                 "area": (ax0, ax1),
@@ -112,6 +131,35 @@ def _blocks_layout(page):
             }
         )
     return out
+
+
+def _add_picture(doc, page, rect, text_cm: float):
+    """Crop ``rect`` (page pixels) from the page image, as wide on the text column as on the
+    page, aligned where it stood."""
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.shared import Cm
+
+    img = page["image"]
+    k = img.width / float(page["width"])
+    box = (
+        max(0, int(rect[0] * k)),
+        max(0, int(rect[1] * k)),
+        min(img.width, int(rect[2] * k) + 1),
+        min(img.height, int(rect[3] * k) + 1),
+    )
+    if box[2] - box[0] < 2 or box[3] - box[1] < 2:
+        return None
+    buf = io.BytesIO()
+    img.crop(box).convert("RGB").save(buf, "PNG")
+    buf.seek(0)
+    frac = (rect[2] - rect[0]) / float(page["width"])
+    doc.add_picture(buf, width=Cm(round(max(min(frac * 21.0, text_cm), 0.8), 2)))
+    par = doc.paragraphs[-1]
+    cx = (rect[0] + rect[2]) / 2 / float(page["width"])
+    par.alignment = (
+        WD_ALIGN_PARAGRAPH.CENTER if 0.4 < cx < 0.6 else WD_ALIGN_PARAGRAPH.RIGHT if cx >= 0.6 else WD_ALIGN_PARAGRAPH.LEFT
+    )
+    return par
 
 
 def _tabbed(line, area) -> str:
@@ -136,6 +184,7 @@ def build_docx(pages, title: str = "Khmer OCR", highlight_low: bool = False) -> 
         from docx import Document
     except ImportError as e:
         raise ImportError("Word export needs python-docx: pip install 'anaksor-ocr[docx]'") from e
+    from docx.enum.section import WD_SECTION
     from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_COLOR_INDEX, WD_TAB_ALIGNMENT
     from docx.shared import Cm, Pt, RGBColor
 
@@ -153,11 +202,31 @@ def build_docx(pages, title: str = "Khmer OCR", highlight_low: bool = False) -> 
         st.font.color.rgb = RGBColor(0x16, 0x23, 0x2E)
     align = {"left": WD_ALIGN_PARAGRAPH.LEFT, "center": WD_ALIGN_PARAGRAPH.CENTER, "right": WD_ALIGN_PARAGRAPH.RIGHT}
 
+    sections = any(b.get("type") for p in pages for b in p["blocks"])
     for pi, page in enumerate(pages):
-        if pi > 0:
+        if pi > 0 and sections:
+            new = doc.add_section(WD_SECTION.NEW_PAGE)
+            new.header.is_linked_to_previous = False
+            new.footer.is_linked_to_previous = False
+        elif pi > 0:
             doc.add_page_break()
+        sec = doc.sections[-1]
         lines = page["lines"]
         for blk in _blocks_layout(page):
+            if "picture" in blk:
+                if page.get("image") is not None:
+                    _add_picture(doc, page, blk["picture"], text_cm)
+                continue
+            role = blk.get("role", "text")
+            if role in ("header", "footer", "page_number"):
+                part = sec.header if role == "header" else sec.footer
+                par = part.paragraphs[0] if not part.paragraphs[0].text else part.add_paragraph()
+                par.alignment = align[blk["align"]]
+                for k, i in enumerate(blk["lines"]):
+                    if k > 0:
+                        par.add_run().add_break()
+                    _font(par.add_run(lines[i]["text"].strip()), min(blk["size"], 10))
+                continue
             style = f"Heading {blk['heading']}" if blk["heading"] else None
             par = doc.add_paragraph(style=style)
             par.alignment = align[blk["align"]]

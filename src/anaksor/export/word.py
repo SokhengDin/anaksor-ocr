@@ -11,7 +11,8 @@
 * one Word page per input page.
 
 With page regions (``OCR(regions=True)``): one section per page, its header, footer and
-page-number blocks in that section's Word header and footer; titles as headings; figures,
+page-number blocks in that section's Word header and footer, a footer of side-by-side columns
+as a borderless row of cells; titles as headings; figures,
 stamps and formulas cropped from the page image (needs "image") as pictures.
 """
 
@@ -75,6 +76,17 @@ def _picture(b) -> dict:
     return {"picture": r, "kind": b.get("kind") or b["type"], "lines": []}
 
 
+def _place(x0: float, x1: float, area) -> str:
+    """Where a span stands in the text area: centre, right or left."""
+    aw = max(area[1] - area[0], 1.0)
+    lm, rm = (x0 - area[0]) / aw, (area[1] - x1) / aw
+    if lm > 0.08 and rm > 0.08 and abs(lm - rm) < 0.06:
+        return "center"
+    if lm > 0.3 and rm < 0.04:
+        return "right"
+    return "left"
+
+
 def _blocks_layout(page):
     """Per block: dict(lines, heading level, role, alignment, indents, reflow, size), or a picture."""
     lines = page["lines"]
@@ -103,13 +115,8 @@ def _blocks_layout(page):
         heading = 1 if ratio >= 1.7 else 2 if ratio >= 1.3 else 0
         if len(idx) > 2 or nchar > 120:
             heading = 0
-        lm, rm = (bx0 - ax0) / aw, (ax1 - bx1) / aw
-        if lm > 0.08 and rm > 0.08 and abs(lm - rm) < 0.06:
-            align = "center"
-        elif lm > 0.3 and rm < 0.04:
-            align = "right"
-        else:
-            align = "left"
+        lm = (bx0 - ax0) / aw
+        align = _place(bx0, bx1, (ax0, ax1))
         full = sum(1 for i in idx[:-1] if (x1s[i] - x0s[i]) >= 0.8 * bw)
         gapped = any(_max_gap(lines[i]["quads"]) > 2.5 * hs[i] for i in idx)  # label ...... value
         reflow = len(idx) >= 2 and full >= 0.6 * (len(idx) - 1) and align == "left" and not gapped
@@ -178,6 +185,77 @@ def _tabbed(line, area) -> str:
     return text
 
 
+def _span(blk, lines) -> tuple[float, float]:
+    xs = [p[0] for i in blk["lines"] for p in lines[i]["box"]]
+    return min(xs), max(xs)
+
+
+def _columns(blks, lines) -> list[dict]:
+    """Footer blocks as they stand side by side: blocks whose spans overlap share a column;
+    columns left to right, each one's blocks top to bottom."""
+    cols: list[dict] = []
+    for blk in sorted(blks, key=lambda b: _span(b, lines)[0]):
+        x0, x1 = _span(blk, lines)
+        if cols and x0 <= cols[-1]["x1"]:
+            cols[-1]["blocks"].append(blk)
+            cols[-1]["x1"] = max(cols[-1]["x1"], x1)
+        else:
+            cols.append({"x0": x0, "x1": x1, "blocks": [blk]})
+    for c in cols:
+        c["blocks"].sort(key=lambda b: min(p[1] for i in b["lines"] for p in lines[i]["box"]))
+    return cols
+
+
+def _edges(col, lines) -> str:
+    """How a column's lines line up: on their left edges, centres or right edges."""
+    boxes = [lines[i]["box"] for b in col["blocks"] for i in b["lines"]]
+    x0 = [min(p[0] for p in q) for q in boxes]
+    x1 = [max(p[0] for p in q) for q in boxes]
+    spread = [max(v) - min(v) for v in (x0, [(a + b) / 2 for a, b in zip(x0, x1)], x1)]
+    return ("left", "center", "right")[spread.index(min(spread))]
+
+
+def _write_footer(part, blks, lines, area, text_cm: float, align) -> None:
+    """The page's footer blocks in the Word footer, laid out as on the page. One column: its
+    paragraphs placed where the column stands. Side-by-side columns (an address on the left,
+    phone and e-mail on the right): a borderless row, one cell per column, cut halfway between
+    columns, each cell's lines lined up as they are on the page."""
+    from docx.shared import Cm, Pt
+
+    def fill(par, blk):
+        par.paragraph_format.space_after = Pt(0)
+        for k, i in enumerate(blk["lines"]):
+            if k > 0:
+                par.add_run().add_break()
+            _font(par.add_run(lines[i]["text"].strip()), min(blk["size"], 10))
+
+    cols = _columns(blks, lines)
+    first = part.paragraphs[0]
+    if len(cols) == 1:
+        place = _place(cols[0]["x0"], cols[0]["x1"], area)
+        for k, blk in enumerate(cols[0]["blocks"]):
+            par = first if k == 0 else part.add_paragraph()
+            par.alignment = align[place]
+            fill(par, blk)
+        return
+    aw = max(area[1] - area[0], 1.0)
+    cuts = [area[0], *((a["x1"] + b["x0"]) / 2 for a, b in zip(cols, cols[1:])), area[1]]
+    widths = [Cm(max(round((b - a) / aw * text_cm, 2), 1.0)) for a, b in zip(cuts, cuts[1:])]
+    table = part.add_table(1, len(cols), Cm(text_cm))
+    table.autofit = False
+    first._p.addprevious(table._tbl)
+    first.paragraph_format.space_after = Pt(0)
+    first.paragraph_format.line_spacing = Pt(1)
+    for k, (col, cell, width) in enumerate(zip(cols, table.rows[0].cells, widths)):
+        table.columns[k].width = width
+        cell.width = width
+        edge = _edges(col, lines)
+        for k, blk in enumerate(col["blocks"]):
+            par = cell.paragraphs[0] if k == 0 else cell.add_paragraph()
+            par.alignment = align[edge]
+            fill(par, blk)
+
+
 def build_docx(pages, title: str = "Khmer OCR", highlight_low: bool = False) -> bytes:
     """Word file rebuilt from the OCR layout (see the module docstring)."""
     try:
@@ -212,14 +290,18 @@ def build_docx(pages, title: str = "Khmer OCR", highlight_low: bool = False) -> 
             doc.add_page_break()
         sec = doc.sections[-1]
         lines = page["lines"]
+        foot = []
         for blk in _blocks_layout(page):
             if "picture" in blk:
                 if page.get("image") is not None:
                     _add_picture(doc, page, blk["picture"], text_cm)
                 continue
             role = blk.get("role", "text")
-            if role in ("header", "footer", "page_number"):
-                part = sec.header if role == "header" else sec.footer
+            if role in ("footer", "page_number"):
+                foot.append(blk)
+                continue
+            if role == "header":
+                part = sec.header
                 par = part.paragraphs[0] if not part.paragraphs[0].text else part.add_paragraph()
                 par.alignment = align[blk["align"]]
                 for k, i in enumerate(blk["lines"]):
@@ -253,6 +335,8 @@ def build_docx(pages, title: str = "Khmer OCR", highlight_low: bool = False) -> 
                 if highlight_low and lines[i].get("rec_score", 1.0) < LOW_SCORE:
                     run.font.highlight_color = WD_COLOR_INDEX.YELLOW
                 prev = text
+        if foot:
+            _write_footer(sec.footer, foot, lines, foot[0]["area"], text_cm, align)
     buf = io.BytesIO()
     doc.save(buf)
     return buf.getvalue()

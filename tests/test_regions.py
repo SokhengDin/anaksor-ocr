@@ -275,6 +275,59 @@ def test_word_export_headers_footers_and_pictures():
     assert any(p.style.name.startswith("Heading") and p.text == "សេចក្តីជូនដំណឹង" for p in d.paragraphs)
 
 
+def _two_column_footer():
+    """A body line, a real footnote, and a footer in two columns whose left one the model calls
+    a footnote: an address on the left, phone and e-mail on the right."""
+    lines = [
+        _line("អត្ថបទ", 100, 300, 900, 330),
+        _line("១ កំណត់សម្គាល់", 100, 1200, 600, 1220),
+        _line("អាសយដ្ឋាន ផ្លូវ៥៩៨", 60, 1330, 500, 1345),
+        _line("mef.gov.kh", 62, 1355, 200, 1370),
+        _line("ទូរសព្ទ ០១៥", 700, 1330, 940, 1345),
+        _line("info@mef.gov.kh", 701, 1355, 880, 1370),
+    ]
+    groups = [[0], [1], [2, 3], [4, 5]]
+    blocks = []
+    for g in groups:
+        r = [min(lines[i]["box"][0][0] for i in g), min(lines[i]["box"][0][1] for i in g)]
+        r += [max(lines[i]["box"][2][0] for i in g), max(lines[i]["box"][2][1] for i in g)]
+        blocks.append({"box": rect(*r), "boxes": [], "lines": g, "rec_score": 0.9, "det_score": 0.9})
+    for b in blocks:
+        b["text"] = "\n".join(lines[i]["text"] for i in b["lines"])
+    page_ = {"blocks": blocks, "lines": lines, "text": "", "width": W, "height": H}
+    regions = [
+        {"label": "text", "score": 0.9, "box": [90, 290, 910, 340]},
+        {"label": "footnote", "score": 0.9, "box": [90, 1190, 610, 1230]},
+        {"label": "footnote", "score": 0.9, "box": [50, 1325, 510, 1380]},
+        {"label": "footer", "score": 0.9, "box": [690, 1322, 950, 1380]},
+    ]
+    return merge_regions(page_, regions, W, H)
+
+
+def test_a_footnote_level_with_the_footer_is_footer():
+    res = _two_column_footer()
+    assert [(b["role"], b["lines"]) for b in res["blocks"]] == [
+        ("text", [0]),
+        ("footnote", [1]),
+        ("footer", [2, 3]),
+        ("footer", [4, 5]),
+    ]
+
+
+def test_word_footer_in_columns():
+    docx = pytest.importorskip("docx")
+    d = docx.Document(io.BytesIO(export.to_docx([_two_column_footer()])))
+    footer = d.sections[0].footer
+    assert len(footer.tables) == 1
+    cells = footer.tables[0].rows[0].cells
+    assert [c.text for c in cells] == ["អាសយដ្ឋាន ផ្លូវ៥៩៨\nmef.gov.kh", "ទូរសព្ទ ០១៥\ninfo@mef.gov.kh"]
+    assert all(p.alignment == docx.enum.text.WD_ALIGN_PARAGRAPH.LEFT for c in cells for p in c.paragraphs)
+    assert cells[0].width > cells[1].width
+    assert footer._element.xpath("./w:tbl/following-sibling::w:p")
+    body = "\n".join(p.text for p in d.paragraphs)
+    assert "mef.gov.kh" not in body and "info@mef.gov.kh" not in body and "១ កំណត់សម្គាល់" in body
+
+
 def test_word_export_without_regions_has_one_section():
     docx = pytest.importorskip("docx")
     img = page([(x, y, 740) for x, y in LINES])

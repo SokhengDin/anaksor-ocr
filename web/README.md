@@ -14,8 +14,10 @@ bun run mock            # terminal 1: stand-in API on http://127.0.0.1:8090
 bun run dev:mock        # terminal 2: dev server on http://localhost:3000, calling the mock
 ```
 
-The mock answers every upload with a recorded result of the real API, streams any PDF as
-two pages and returns a placeholder for exports. `MOCK_FAIL=429 bun run mock` (or
+The mock answers every image with a recorded result that has every kind of page part
+(`scripts/mock/regions-letter.*`: titles, a formula, a stamp and a picture without lines),
+streams any PDF as two pages (the notice in `public/showcase/serc.*`, then that letter) and
+returns a placeholder for exports. `MOCK_FAIL=429 bun run mock` (or
 `network`, `413`, `503`) shows how errors are explained.
 
 ## Testing
@@ -25,7 +27,7 @@ bun run lint && bun run typecheck
 bun run build:local                             # out/, calling the API on its own origin (the mock)
 bun run preview                                 # out/ + the mock on one origin: http://127.0.0.1:8090
 bunx playwright install chromium-headless-shell # once: the browser for the smoke test
-bun run e2e                                     # 24 browser checks against out/ + the mock
+bun run e2e                                     # 42 browser checks against out/ + the mock
 ```
 
 `bun run build` makes the site for production, calling `https://ocr-api.sokhengdin.dev`;
@@ -64,6 +66,13 @@ a receipt (tall) and a shop sign (landscape), numbered ២ ៣ ៤ on from the n
 the photos in `public/showcase/` as `document.jpg`, `receipt.jpg` and `sign.jpg` (`.png`,
 `.webp` work too) and rebuild; a print without its photo shows a placeholder. Titles and alt
 texts are `showcase` in `src/i18n/km.ts` and `en.ts`.
+
+Below the demo, the section on whole documents shows `public/showcase/serc.jpg`, a notice of
+the securities regulator, with a box on each part of the page (`src/components/Documents.tsx`,
+texts under `documents`). Its result is read with page parts on.
+
+Each photo's `<id>.json` comes from `scripts/showcase-results.py` (run from the repository
+root; `serc` alone: `.venv/bin/python web/scripts/showcase-results.py serc`).
 
 ## Code blocks
 
@@ -109,6 +118,7 @@ origin in the API's `ALLOWED_ORIGINS`.
 | `src/i18n/` | interface texts, typed: a text missing in one language is a type error |
 | `src/content/docs-km.tsx`, `docs-en.tsx` | the documentation |
 | `src/components/Demo.tsx`, `PageViewer.tsx` | the demo: upload, the page with numbered line boxes, text, exports |
+| `src/components/Regions.tsx`, `src/lib/regions.ts` | page parts: a coloured box and label per block, the legend, the text by parts |
 | `src/lib/api.ts`, `types.ts` | the API client and its types |
 | `src/components/CodeBlock.tsx`, `src/lib/highlight.ts` | code blocks: Shiki at build time, the copy button |
 | `src/components/HeroShots.tsx`, `public/showcase/` | the pile of real pages in the hero |

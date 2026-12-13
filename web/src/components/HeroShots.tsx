@@ -43,7 +43,7 @@ interface Shot {
 }
 
 /** Looked up at build time: public/showcase/<id>.<ext>, and <id>.json when it has been read. */
-export function versioned(file: string, bytes: Buffer): string {
+function versioned(file: string, bytes: Buffer): string {
   return `/showcase/${file}?v=${createHash("sha256").update(bytes).digest("hex").slice(0, 12)}`;
 }
 

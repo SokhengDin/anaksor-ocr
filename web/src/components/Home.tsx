@@ -4,7 +4,6 @@ import { type Dict, localePath } from "@/i18n";
 import { hint, tableWrap, wrap } from "@/lib/ui";
 import { CodeBlock, dedent } from "./CodeBlock";
 import { Demo } from "./Demo";
-import { Documents } from "./Documents";
 import { HeroName } from "./HeroName";
 import { Icon } from "./Icon";
 import { HeroShots } from "./HeroShots";
@@ -42,8 +41,6 @@ export function Home({ t }: { t: Dict }) {
 
         {/* The upload comes right after the hero: most visitors come to read a page. */}
         <Demo lang={t.lang} />
-
-        <Documents t={t} />
 
         <section className={band} data-testid="band" aria-labelledby="h-features">
           <div className={wrap}>

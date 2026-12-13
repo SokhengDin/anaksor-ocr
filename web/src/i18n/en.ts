@@ -62,6 +62,42 @@ export const en: Dict = {
       exportFailed: (detail) => `The export didn't work: ${detail}`,
     },
   },
+  regions: {
+    legend: "What the boxes show",
+    labels: {
+      header: "Header",
+      footer: "Footer",
+      title: "Title",
+      text: "Text",
+      table: "Table",
+      picture: "Logo or picture",
+      stamp: "Stamp",
+      formula: "Formula",
+    },
+    kinds: { logo: "Logo", image: "Picture", chart: "Chart" },
+    formulaNote: "A formula was found here; it isn't read yet.",
+    stampText: "Text on the stamp",
+  },
+  documents: {
+    title: "Reading whole documents",
+    lead:
+      "Besides the text, each page now shows its parts: the header and footer, titles, the body, tables, logos and pictures, stamps and formulas. A Word export puts the header and footer where Word keeps them, and adds logos, stamps and formulas as pictures.",
+    caption: "A notice from the Securities and Exchange Regulator of Cambodia, a real scan: the header, the logo, the table and both footer lines were found.",
+    alt: "A notice from the Securities and Exchange Regulator of Cambodia, with a coloured box on each part of the page",
+    open: "See this page and the text read from it",
+    triedTitle: "What we tried",
+    tried: [
+      "A notice from the securities regulator: the header, the logo, the table and both footer lines were found, and the whole page was read in a few seconds.",
+      "A test letter with a logo, a printed formula and a round red stamp with a signature across it: the logo, both titles, the formula and the stamp were found. The words around the stamp were read with one letter missing, and the formula's text was kept out of the page text.",
+      "A two-page decree: titles such as “ប្រការ …” and “ជំពូកទី ២” were found, and the body text came out in order.",
+    ],
+    notYetTitle: "Not yet",
+    notYet: [
+      "It doesn't spot signatures.",
+      "It finds where formulas are, but doesn't read them.",
+      "It doesn't pick out tables that have no ruling lines.",
+    ],
+  },
   features: {
     title: "What it does",
     items: [

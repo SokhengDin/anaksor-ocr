@@ -4,12 +4,14 @@ import { type DragEvent, useCallback, useEffect, useRef, useState } from "react"
 
 import { ApiError, exportResult, getHealth, readImage, readPdf } from "@/lib/api";
 import { asset, LOW_SCORE, MAX_IMAGE_MB, MAX_PDF_MB } from "@/lib/config";
+import { hasRegions } from "@/lib/regions";
 import { type RecordedPage, SHOW_PAGE_EVENT } from "@/lib/showcase";
 import type { ExportFormat, OcrPage } from "@/lib/types";
 import { btn, btnQuiet, btnSmall, btnToggle, hint, meta, notice, noticeError, panelHead, wrap } from "@/lib/ui";
 import { dicts, kh, type Lang } from "@/i18n";
 import { Icon } from "./Icon";
 import { PageViewer } from "./PageViewer";
+import { RegionLegend, RegionText } from "./Regions";
 
 const SAMPLE: RecordedPage = { json: "/sample/khmer-notice.json", image: "/sample/khmer-notice.png", name: "khmer-notice.png", type: "image/png" };
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/bmp", "image/tiff"];
@@ -202,6 +204,7 @@ export function Demo({ lang }: { lang: Lang }) {
   const pages = slots.map((s) => s.result).filter((p): p is OcrPage => Boolean(p));
   const imageSrc = page?.image ? `data:image/jpeg;base64,${page.image}` : source.kind === "sample" ? asset(source.sample.image) : "";
   const fullText = page?.text ?? "";
+  const regions = page ? hasRegions(page) : false;
   const baseName = (source.kind === "file" ? source.file.name : source.sample.name).replace(/\.[^.]+$/, "");
 
   async function copyText() {
@@ -355,8 +358,19 @@ export function Demo({ lang }: { lang: Lang }) {
           <div className="sticky top-[4.5rem] flex flex-col gap-4 min-w-0 max-lg:static">
             {dropZone}
             <div className="p-[clamp(.6rem,2vw,1.25rem)] bg-paper-deep border border-hairline rounded-lg">
-              <PageViewer page={page} src={imageSrc} active={active} onActive={setActive} fresh={fresh} numbered={view === "lines"} number={num} label={d.pageImage} />
+              <PageViewer
+                page={page}
+                src={imageSrc}
+                active={active}
+                onActive={setActive}
+                fresh={fresh}
+                numbered={view === "lines"}
+                number={num}
+                label={d.pageImage}
+                words={t.regions}
+              />
             </div>
+            {regions ? <RegionLegend page={page} words={t.regions} /> : null}
           </div>
 
           <div className="flex flex-col gap-4 min-w-0">
@@ -418,6 +432,15 @@ export function Demo({ lang }: { lang: Lang }) {
                 </ol>
                 <p className={hint}>{d.linesHint}</p>
               </>
+            ) : regions ? (
+              <div
+                className="max-h-[26rem] overflow-auto m-0 py-[.9rem] px-4 bg-sheet border border-hairline rounded-lg font-text text-[1.05rem]/[1.95]"
+                data-testid="fulltext"
+                lang="km"
+                tabIndex={0}
+              >
+                <RegionText page={page} words={t.regions} lang={t.htmlLang} />
+              </div>
             ) : (
               <pre
                 className="max-h-[22rem] overflow-auto m-0 py-[.9rem] px-4 whitespace-pre-wrap bg-sheet border border-hairline rounded-lg font-text text-[1.05rem]/[1.95]"

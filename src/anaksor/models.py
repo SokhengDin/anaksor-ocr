@@ -35,9 +35,12 @@ import yaml
 
 DET_DEFAULT = "det-repvit-dbpp-v1"
 REC_DEFAULT = "rec-svtrv2-v4"
+LAYOUT_DEFAULT = "layout-pp-doclayout-plus-l"
+KINDS = ("det", "rec", "layout")
 _BUNDLED = {
     DET_DEFAULT: "det_repvit_dbpp_v1.yml",
     REC_DEFAULT: "rec_svtrv2_v4.yml",
+    LAYOUT_DEFAULT: "layout_pp_doclayout_plus_l.yml",
     "det-repvit-db-v3": "det_repvit_db_v3.yml",  # pinned to its own Hub commit (weights.revision)
     "det-repvit-db-v2": "det_repvit_db_v2.yml",  # earlier models: their weights aren't published
     "rec-svtrv2-v3": "rec_svtrv2_v3.yml",
@@ -65,7 +68,7 @@ class WeightsError(RuntimeError):
 @dataclass(frozen=True)
 class ModelSpec:
     name: str
-    kind: str  # "det" or "rec"
+    kind: str  # "det", "rec" or "layout"
     weights_file: str
     sha256: str | None
     config: dict = field(repr=False)
@@ -85,7 +88,8 @@ def data_path(name: str) -> Path:
 
 
 def load_spec(name_or_path: str | os.PathLike | ModelSpec) -> ModelSpec:
-    """A bundled spec by name (``det-repvit-dbpp-v1``, ``rec-svtrv2-v4``, or the earlier ones) or a spec YAML file."""
+    """A bundled spec by name (``det-repvit-dbpp-v1``, ``rec-svtrv2-v4``, ``layout-pp-doclayout-plus-l``, or the
+    earlier ones) or a spec YAML file."""
     if isinstance(name_or_path, ModelSpec):
         return name_or_path
     key = str(name_or_path)
@@ -93,8 +97,8 @@ def load_spec(name_or_path: str | os.PathLike | ModelSpec) -> ModelSpec:
     if not path.is_file():
         raise FileNotFoundError(f"unknown model {key!r}: not one of {list(_BUNDLED)} and not a file")
     cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
-    if not isinstance(cfg, dict) or cfg.get("kind") not in ("det", "rec") or "architecture" not in cfg:
-        raise ValueError(f"{path}: not an anaksor model spec (needs kind: det|rec and architecture)")
+    if not isinstance(cfg, dict) or cfg.get("kind") not in KINDS or "architecture" not in cfg:
+        raise ValueError(f"{path}: not an anaksor model spec (needs kind: det|rec|layout and architecture)")
     w = cfg.get("weights") or {}
     return ModelSpec(
         name=cfg.get("name", path.stem),
@@ -226,10 +230,13 @@ def load_state_dict(path: str | os.PathLike) -> dict:
     return state
 
 
-def load_into(model, path: str | os.PathLike) -> None:
+def load_into(model, path: str | os.PathLike, rename=None) -> None:
     """Load weights into a model. Every tensor of the model must be present with the
-    right shape; anything else means the weights belong to another architecture."""
+    right shape; anything else means the weights belong to another architecture.
+    ``rename``: maps the file's state dict to the model's tensor names first."""
     state = load_state_dict(path)
+    if rename is not None:
+        state = rename(state)
     own = model.state_dict()
     ok = {k: v for k, v in state.items() if k in own and tuple(v.shape) == tuple(own[k].shape)}
     missing = [k for k in own if k not in ok and not k.endswith("num_batches_tracked")]

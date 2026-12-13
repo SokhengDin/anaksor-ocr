@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- Fields: `anaksor.fields.extract(pages)` and `anaksor -f fields` return a document's kind
+  (`passport`, `id_card`, `form` or `document`) and its contents as data:
+  - passport and ID card fields from the printed labels (Khmer and English) and from the
+    machine-readable zone (ICAO 9303 TD1, TD2, TD3) with its check digits verified;
+  - every label: value pair of a form, with the section it belongs to;
+  - headings and sections with their levels, without running heads and page numbers;
+  - table rows and cells, from the line parts or the OCR API's table HTML;
+  - formulas with their equation number and whether they sit inside a sentence.
+  It reads the package's results and the OCR API's JSON, one page or several.
+- Word export: a footnote level with the footer is part of the footer, and a footer in columns
+  is laid out side by side.
+
 ## 0.2.0 (2026-12-13)
 
 - Page regions, opt in: `OCR(regions=True)` / `anaksor --regions`. A layout model (RT-DETR-L

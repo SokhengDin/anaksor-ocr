@@ -53,6 +53,15 @@ def test_text_json_docx_pdf(tmp_path, fake_ocr, capsys):
     assert (outdir / "scan.json").is_file()
 
 
+def test_fields(tmp_path, fake_ocr, capsys):
+    src = tmp_path / "scan.png"
+    fake_ocr.save(src)
+    assert cli.main([str(src), "-f", "fields"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["file"] == str(src) and data["kind"] == "document" and data["mrz"] is None
+    assert set(data) == {"file", "kind", "fields", "mrz", "pairs", "sections", "tables", "formulas"}
+
+
 def test_errors(tmp_path, fake_ocr, capsys):
     src = tmp_path / "scan.png"
     fake_ocr.save(src)

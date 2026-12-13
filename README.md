@@ -145,6 +145,7 @@ anaksor scan.pdf -o scan-searchable.pdf # page images + selectable text
 anaksor *.jpg -o out/ -f json           # one JSON per image
 anaksor scan.pdf --pages 1-3,7 --device cuda
 anaksor letter.jpg -o letter.docx --regions   # header, footer, logos, stamps, formulas
+anaksor passport.jpg --regions -f fields      # the document's kind and fields, as JSON
 anaksor --fetch-models                  # download the weights ahead of time (--regions: the layout model too)
 ```
 
@@ -217,12 +218,49 @@ Limits:
 
 1. No signature detection: the layout model has no signature class; that needs a fine-tune.
 2. No LaTeX for formulas: `latex` stays `None`.
-3. Tables come back as text only, with no structure (no rows, columns or `html`).
+3. Table blocks hold text only; `anaksor.fields` gives their rows and cells.
 4. The layout model is not fine-tuned on Khmer pages.
 
 `anaksor.layout_detector.LayoutDetector` runs the layout model on its own and
 `anaksor.regions` does the routing. Both backends run it and give the same regions (same
 labels and box counts, boxes within 0.001 px on 20 checked pages).
+
+## Fields
+
+`anaksor.fields.extract` turns OCR results into data: what kind of document it is and what it
+says. It takes one page or several (an ID card's front and back, a long form, a whole
+document), and also the OCR API's JSON. Tables and formulas need page regions; the rest works
+without them, better with.
+
+```python
+pages = anaksor.OCR(regions=True).read("card.jpg")
+data = anaksor.fields.extract(pages)
+data["kind"]        # "passport", "id_card", "form" or "document"
+data["fields"]      # {"surname": "SOK", "birth_date": "1990-01-15", "document_number": ...}
+```
+
+| Key | Value |
+|---|---|
+| `kind` | `passport` (TD3 machine-readable zone, or a passport title with its fields), `id_card` (TD1/TD2 zone, or a card title with its fields), `form` (much of the text is label: value pairs), else `document` |
+| `fields` | passport and ID card: `document_code`, `issuing_country`, `document_number`, `surname`, `given_names`, `name`, `name_latin`, `nationality`, `birth_date`, `sex`, `height_cm`, `place_of_birth`, `address`, `issue_date`, `expiry_date`, `marks`, as far as the card prints them |
+| `mrz` | the machine-readable zone: its fields, each check digit's verdict, and `valid` |
+| `pairs` | every label: value pair (`label`, `value`, `page`, `lines`) with the `section` it falls in |
+| `sections` | headings in order: `title`, `level` (0 is the document's title), `page`, `text` |
+| `tables` | each table's `rows` of cell texts, from the line parts or from the API's table `html` |
+| `formulas` | each formula's `box`, `number` ("(1)" beside it), `ocr_text`, `inline`; `latex` is `None` |
+
+- Printed labels are Khmer, English or both ("នាមត្រកូល / Surname") and match loosely, so a
+  misread letter still finds its field. Dates become ISO dates, sex `M` or `F`.
+- Machine-readable zones (ICAO 9303) are read with their check digits; letters and digits
+  misread for each other are put back field by field. A zone whose check digits all hold
+  overrides the printed values; otherwise it only fills gaps.
+- Pairs: `label: value`, `label ៖ value`, dotted leaders, a value far to the right (another
+  part or line at the same height), several pairs on one line, and values that wrap.
+- Sections: ក្បាល > ជំពូក > ផ្នែក > មាត្រា (and Part, Chapter, Section, Article), numbered
+  headings by depth; running heads and page numbers are left out.
+
+Limits: no signatures, checkboxes or handwriting; no LaTeX for formulas; a misread value stays
+misread.
 
 ## Weights
 

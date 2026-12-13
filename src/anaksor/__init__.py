@@ -8,6 +8,8 @@ print(result["text"])
 
 pages = ocr.read("scan.pdf", keep_images=True)            # needs anaksor-ocr[pdf]
 open("scan.pdf", "wb").write(anaksor.export.to_pdf(pages))   # searchable PDF
+
+anaksor.fields.extract(anaksor.OCR(regions=True).read("passport.jpg"))  # kind and fields
 """
 
 from __future__ import annotations
@@ -15,7 +17,7 @@ from __future__ import annotations
 import threading
 from importlib.metadata import PackageNotFoundError, version
 
-from . import export
+from . import export, fields
 from .detector import Detector
 from .inputs import InputError, load_image
 from .models import WeightsError
@@ -36,6 +38,7 @@ __all__ = [
     "WeightsError",
     "__version__",
     "export",
+    "fields",
     "load_image",
     "normalize",
     "read",

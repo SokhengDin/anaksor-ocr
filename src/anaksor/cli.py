@@ -7,8 +7,8 @@ import json
 import sys
 from pathlib import Path
 
-FORMATS = ("text", "json", "pdf", "docx")
-_EXT = {"text": ".txt", "json": ".json", "pdf": ".pdf", "docx": ".docx"}
+FORMATS = ("text", "json", "pdf", "docx", "fields")
+_EXT = {"text": ".txt", "json": ".json", "pdf": ".pdf", "docx": ".docx", "fields": ".json"}
 _BY_EXT = {".txt": "text", ".md": "text", ".json": "json", ".pdf": "pdf", ".docx": "docx"}
 
 
@@ -38,14 +38,23 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="anaksor",
         description="Khmer OCR: images and PDFs to text, JSON, searchable PDF or Word.",
-        epilog="Examples:\n  anaksor photo.jpg\n  anaksor scan.pdf -o scan.docx\n  anaksor a.jpg b.png -o out/ -f json",
+        epilog=(
+            "Examples:\n  anaksor photo.jpg\n  anaksor scan.pdf -o scan.docx\n  anaksor a.jpg b.png -o out/ -f json\n"
+            "  anaksor --regions passport.jpg -f fields"
+        ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     p.add_argument("inputs", nargs="*", type=Path, help="images (JPEG, PNG, WEBP, BMP, TIFF) or PDFs")
     p.add_argument(
         "-o", "--output", type=Path, help="output file, or a directory for several inputs (default: stdout for text/json)"
     )
-    p.add_argument("-f", "--format", choices=FORMATS, help="default: from the output's extension, else text")
+    p.add_argument(
+        "-f",
+        "--format",
+        choices=FORMATS,
+        help="fields: the document's kind and fields as JSON (passport, ID card, form, tables...); "
+        "default: from the output's extension, else text",
+    )
     p.add_argument("--pages", type=parse_pages, help="PDF pages to read, e.g. 1-3,5 (default: all)")
     p.add_argument("--dpi", type=int, default=200, help="PDF render resolution (default: 200)")
     p.add_argument("--device", default="auto", help="auto, cpu, cuda, cuda:1, mps (default: auto)")
@@ -109,7 +118,7 @@ def main(argv: list[str] | None = None) -> int:
         if not src.is_file():
             parser.error(f"no such file: {src}")
 
-    from . import export
+    from . import export, fields
     from .inputs import InputError
     from .ocr import OCR
 
@@ -141,6 +150,8 @@ def main(argv: list[str] | None = None) -> int:
             data: str | bytes = export.to_text(pages) + "\n"
         elif fmt == "json":
             data = json.dumps({"file": str(src), "pages": pages}, ensure_ascii=False, indent=1) + "\n"
+        elif fmt == "fields":
+            data = json.dumps({"file": str(src), **fields.extract(pages)}, ensure_ascii=False, indent=1) + "\n"
         elif fmt == "pdf":
             data = export.to_pdf(pages, title=src.stem)
         else:

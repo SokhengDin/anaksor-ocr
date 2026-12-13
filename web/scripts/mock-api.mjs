@@ -7,8 +7,8 @@
 // scripts/mock/regions-letter.jpg, the sample notice with a printed formula and a round stamp with
 // a signature across it, read by the real models with page parts on (titles, a formula, a stamp
 // with its ring text, a picture block without lines). It streams PDFs as two pages with a pause
-// between them, the real notice in public/showcase/serc (header, logo, table, footers) and that
-// letter, and returns a placeholder file for exports. MOCK_FAIL=network|413|429|503 makes /ocr fail that way.
+// between them, a real notice of the securities regulator in scripts/mock/serc-notice (header,
+// logo, table, footers) and that letter, and returns a placeholder file for exports. MOCK_FAIL=network|413|429|503 makes /ocr fail that way.
 // MOCK_SITE=out also serves the built site on the same origin, as ocr.sokhengdin.dev does:
 //   bun run build && bun run preview     # then open http://127.0.0.1:8090
 // Runs on Bun (node:http is all it uses).
@@ -23,7 +23,7 @@ const recorded = (json, image) => ({
   image: readFileSync(join(here, image)).toString("base64"),
 });
 const letter = recorded("mock/regions-letter.json", "mock/regions-letter.jpg");
-const notice = recorded("../public/showcase/serc.json", "../public/showcase/serc.jpg");
+const notice = recorded("mock/serc-notice.json", "mock/serc-notice.jpg");
 const port = Number(process.env.PORT ?? 8090);
 const fail = process.env.MOCK_FAIL ?? "";
 const site = process.env.MOCK_SITE ? resolve(process.env.MOCK_SITE) : null;

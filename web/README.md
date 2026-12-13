@@ -16,7 +16,7 @@ bun run dev:mock        # terminal 2: dev server on http://localhost:3000, calli
 
 The mock answers every image with a recorded result that has every kind of page part
 (`scripts/mock/regions-letter.*`: titles, a formula, a stamp and a picture without lines),
-streams any PDF as two pages (the notice in `public/showcase/serc.*`, then that letter) and
+streams any PDF as two pages (a real notice in `scripts/mock/serc-notice.*`, then that letter) and
 returns a placeholder for exports. `MOCK_FAIL=429 bun run mock` (or
 `network`, `413`, `503`) shows how errors are explained.
 
@@ -27,7 +27,7 @@ bun run lint && bun run typecheck
 bun run build:local                             # out/, calling the API on its own origin (the mock)
 bun run preview                                 # out/ + the mock on one origin: http://127.0.0.1:8090
 bunx playwright install chromium-headless-shell # once: the browser for the smoke test
-bun run e2e                                     # 45 browser checks against out/ + the mock
+bun run e2e                                     # 43 browser checks against out/ + the mock
 ```
 
 `bun run build` makes the site for production, calling `https://ocr-api.sokhengdin.dev`;
@@ -66,13 +66,6 @@ a receipt (tall) and a shop sign (landscape), numbered ២ ៣ ៤ on from the n
 the photos in `public/showcase/` as `document.jpg`, `receipt.jpg` and `sign.jpg` (`.png`,
 `.webp` work too) and rebuild; a print without its photo shows a placeholder. Titles and alt
 texts are `showcase` in `src/i18n/km.ts` and `en.ts`.
-
-Below the demo, the section on whole documents shows `public/showcase/serc.jpg`, a notice of
-the securities regulator, with a box on each part of the page (`src/components/Documents.tsx`,
-texts under `documents`). Its result is read with page parts on.
-
-Each photo's `<id>.json` comes from `scripts/showcase-results.py` (run from the repository
-root; `serc` alone: `.venv/bin/python web/scripts/showcase-results.py serc`).
 
 ## Code blocks
 

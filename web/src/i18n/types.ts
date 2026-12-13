@@ -68,18 +68,6 @@ export interface Dict {
     /** In the text panel, before a stamp's text. */
     stampText: string;
   };
-  /** The home page's section on whole documents: a real notice with its parts drawn, and what was tried. */
-  documents: {
-    title: string;
-    lead: string;
-    caption: string;
-    alt: string;
-    open: string;
-    triedTitle: string;
-    tried: string[];
-    notYetTitle: string;
-    notYet: string[];
-  };
   features: { title: string; items: { term: string; text: string }[] };
   /** The pile of real pages in the hero: a title on each print, `text` is the photo's alt text. */
   showcase: {

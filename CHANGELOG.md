@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (2026-12-13)
 
 - Rebuilt PDF: `-f rebuilt-pdf` / `export.to_rebuilt_pdf(pages)`, the page rebuilt like the Word
   file (header, footer, tables, pictures) with Khmer set in Noto Sans Khmer (shipped). Text

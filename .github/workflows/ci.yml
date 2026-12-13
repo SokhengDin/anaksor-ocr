@@ -30,7 +30,7 @@ jobs:
         run: |
           uv venv -p ${{ matrix.python }}
           uv pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-          uv pip install -e ".[all]" pytest onnx onnxscript   # onnx*: export + onnx backend tests
+          uv pip install -e ".[all,rebuilt-pdf]" pytest onnx onnxscript   # onnx*: export + onnx backend tests
       - run: .venv/bin/python -m pytest
 
   lint:

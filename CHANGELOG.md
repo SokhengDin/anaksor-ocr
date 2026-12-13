@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Rebuilt PDF: `-f rebuilt-pdf` / `export.to_rebuilt_pdf(pages)`, the page rebuilt like the Word
+  file (header, footer, tables, pictures) with Khmer set in Noto Sans Khmer (shipped). Text
+  copies and searches as read. Needs `anaksor-ocr[rebuilt-pdf]` (PyMuPDF, AGPL-3.0).
+- Word: tables are real Word tables.
+- Tables: a cell's text that runs onto a second line no longer becomes a row of its own.
+
 ## 0.4.0 (2026-12-13)
 
 - Fields, from a run on synthetic documents (ID card, passport, form, invoice, letter: 33/52

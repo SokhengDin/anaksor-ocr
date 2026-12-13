@@ -267,6 +267,19 @@ def test_table_from_parts_and_html():
     got = tables.page_tables(page, page["blocks"])
     assert got[0]["rows"] == [["ល.រ", "ឈ្មោះ", "ចំណូល"], ["១", "ក្រុមហ៊ុន អេ", "១២.៥០០"], ["២", "", "៩.២៨០"]]
 
+    wrapped = [
+        _line("៤ ប្ល៊ែកវែល ១.២៨៩", 100, 300, 600, 330, parts=[("៤", 110, 130), ("ប្ល៊ែកវែល", 210, 350), ("១.២៨៩", 470, 560)]),
+        _line("(ខេមបូឌា) ឯ.ក", 200, 325, 360, 355, parts=[("(ខេមបូឌា) ឯ.ក", 210, 360)]),
+        _line("៥ អេសធី ៤៣៧", 100, 400, 600, 430, parts=[("៥", 110, 130), ("អេសធី", 210, 300), ("៤៣៧", 470, 560)]),
+        _line("សរុប", 200, 440, 300, 470, parts=[("សរុប", 210, 300)]),
+    ]
+    long = _page(rows + wrapped, [([0, 1, 2, 3, 4, 5, 6], "table", None)])
+    assert tables.page_tables(long, long["blocks"])[0]["rows"][3:] == [
+        ["៤", "ប្ល៊ែកវែល\n(ខេមបូឌា) ឯ.ក", "១.២៨៩"],
+        ["៥", "អេសធី", "៤៣៧"],
+        ["", "សរុប", ""],
+    ]
+
     html = "<table><tr><td colspan=2>A</td><td>B</td></tr><tr><td>1</td><td>2</td><td>3</td></tr></table>"
     page["tables"] = [{"box": [100, 100, 600, 210], "html": html}]
     assert tables.page_tables(page, page["blocks"])[0]["rows"] == [["A", "", "B"], ["1", "2", "3"]]

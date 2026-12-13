@@ -15,3 +15,7 @@ The page layout weights (layout_pp_doclayout_plus_l_latest.safetensors, its conf
 its ONNX export) are PP-DocLayout_plus-L by PaddlePaddle
 (https://huggingface.co/PaddlePaddle/PP-DocLayout_plus-L_safetensors), Apache License 2.0,
 re-hosted unchanged at https://huggingface.co/Sokheng/anaksor-ocr.
+
+The fonts in src/anaksor/data/fonts (Noto Sans Khmer Regular and Bold, Copyright 2022 The
+Noto Project Authors, https://github.com/notofonts/khmer) are under the SIL Open Font
+License 1.1; see src/anaksor/data/fonts/OFL.txt.

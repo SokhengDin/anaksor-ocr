@@ -12,8 +12,9 @@
 
 With page regions (``OCR(regions=True)``): one section per page, its header, footer and
 page-number blocks in that section's Word header and footer, a footer of side-by-side columns
-as a borderless row of cells; titles as headings; figures,
-stamps and formulas cropped from the page image (needs "image") as pictures.
+as a borderless row of cells; titles as headings; tables as Word tables, their rows and cells
+from ``anaksor.fields.tables``; figures, stamps and formulas cropped from the page image
+(needs "image") as pictures.
 """
 
 from __future__ import annotations
@@ -88,10 +89,14 @@ def _place(x0: float, x1: float, area) -> str:
 
 
 def _blocks_layout(page):
-    """Per block: dict(lines, heading level, role, alignment, indents, reflow, size), or a picture."""
+    """Per block: dict(lines, heading level, role, alignment, indents, reflow, size), a picture,
+    or a table's rows (``table``)."""
+    from ..fields.tables import page_tables
+
     lines = page["lines"]
     if not lines:
         return [_picture(b) for b in page["blocks"] if b.get("type") in PICTURE_TYPES]
+    rows = {t["block"]: t["rows"] for t in page_tables(page, page["blocks"]) if t["rows"]}
     geo = [line_geometry(l["quads"]) for l in lines]
     hs = np.array([g[3] for g in geo])
     med = float(np.median(hs)) or 1.0
@@ -100,7 +105,7 @@ def _blocks_layout(page):
     ax0, ax1 = float(x0s.min()), float(x1s.max())
     aw = max(ax1 - ax0, 1.0)
     out = []
-    for b in page["blocks"]:
+    for k, b in enumerate(page["blocks"]):
         if b.get("type") in PICTURE_TYPES:
             out.append(_picture(b))
             continue
@@ -109,6 +114,11 @@ def _blocks_layout(page):
             continue
         bh = float(np.median(hs[idx]))
         ratio = bh / med
+        if k in rows:
+            out.append(
+                {"table": rows[k], "lines": idx, "role": "table", "size": float(np.clip(round(12 * ratio * 2) / 2, 8, 12))}
+            )
+            continue
         bx0, bx1 = float(x0s[idx].min()), float(x1s[idx].max())
         bw = max(bx1 - bx0, 1.0)
         nchar = sum(len(lines[i]["text"]) for i in idx)
@@ -167,6 +177,23 @@ def _add_picture(doc, page, rect, text_cm: float):
         WD_ALIGN_PARAGRAPH.CENTER if 0.4 < cx < 0.6 else WD_ALIGN_PARAGRAPH.RIGHT if cx >= 0.6 else WD_ALIGN_PARAGRAPH.LEFT
     )
     return par
+
+
+def _add_table(doc, rows, size: float) -> None:
+    """A bordered Word table, one cell per table cell, its first row bold."""
+    from docx.shared import Pt
+
+    table = doc.add_table(rows=len(rows), cols=max(len(r) for r in rows))
+    table.style = "Table Grid"
+    for r, row in enumerate(rows):
+        for c, text in enumerate(row):
+            par = table.cell(r, c).paragraphs[0]
+            par.paragraph_format.space_after = Pt(0)
+            for k, part in enumerate(text.split("\n")):
+                if k > 0:
+                    par.add_run().add_break()
+                _font(par.add_run(part), size, True if r == 0 else None)
+    doc.add_paragraph().paragraph_format.space_after = Pt(0)
 
 
 def _tabbed(line, area) -> str:
@@ -295,6 +322,9 @@ def build_docx(pages, title: str = "Khmer OCR", highlight_low: bool = False) -> 
             if "picture" in blk:
                 if page.get("image") is not None:
                     _add_picture(doc, page, blk["picture"], text_cm)
+                continue
+            if "table" in blk:
+                _add_table(doc, blk["table"], blk["size"])
                 continue
             role = blk.get("role", "text")
             if role in ("footer", "page_number"):

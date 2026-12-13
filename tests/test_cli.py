@@ -48,6 +48,11 @@ def test_text_json_docx_pdf(tmp_path, fake_ocr, capsys):
         assert cli.main([str(src), "-o", str(out)]) == 0
         assert out.stat().st_size > 1000
 
+    pytest.importorskip("pymupdf")
+    out = tmp_path / "scan-rebuilt.pdf"
+    assert cli.main([str(src), "-o", str(out), "-f", "rebuilt-pdf"]) == 0
+    assert out.read_bytes().startswith(b"%PDF")
+
     outdir = tmp_path / "out"
     assert cli.main([str(src), str(src), "-o", str(outdir), "-f", "json"]) == 0
     assert (outdir / "scan.json").is_file()

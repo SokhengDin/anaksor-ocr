@@ -44,6 +44,8 @@ torch = ["torch>=2.13", "torchvision>=0.28", "safetensors>=0.4.5"]
 export = ["anaksor-ocr[torch]", "onnx>=1.22", "onnxscript>=0.2"]
 pdf = ["pypdfium2>=4.30"]
 docx = ["python-docx>=1.1.2"]
+# PyMuPDF is AGPL-3.0 (or a commercial licence from Artifex), so it is not in [all].
+rebuilt-pdf = ["pymupdf>=1.26"]
 all = ["anaksor-ocr[torch,pdf,docx]"]
 
 [project.scripts]

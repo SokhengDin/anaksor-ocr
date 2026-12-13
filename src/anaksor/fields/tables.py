@@ -9,6 +9,9 @@ taken on a straightened table when the page is turned (by the median slope of th
     columns  the x-spans of the narrower parts merged where they overlap or nearly touch (a
              gap under 0.8 of the text height: a centred header over left-aligned numbers);
              each part goes to the column it overlaps most (spanning several: the first)
+    wrapped  a row with no first cell, whose parts all fall in columns the row above fills
+             and which touches that row (a gap under 0.25 of the text height), is that row's
+             cells running on to a second line, and joins it
     cell     the parts of one row and column, top to bottom, one per line
 
 A result that carries the table's structure as HTML (the OCR API's ``tables``) is read from
@@ -26,6 +29,7 @@ from .common import rect, segments, v_overlap
 ROW_OVERLAP = 0.3
 WIDE = 0.6
 COLUMN_GAP = 0.8
+WRAP_GAP = 0.25
 MIN_EDGE = 20
 MIN_TILT = math.radians(0.2)
 
@@ -64,6 +68,21 @@ def _column_of(box, cols) -> int:
     return min(range(len(cols)), key=lambda k: abs(centre - (cols[k][0] + cols[k][1]) / 2))
 
 
+def _join_wrapped(rows: list[list[dict]], cols, height: float) -> list[list[dict]]:
+    out: list[list[dict]] = []
+    for row in rows:
+        if out:
+            prev = out[-1]
+            mine = {_column_of(s["box"], cols) for s in row}
+            above = {_column_of(s["box"], cols) for s in prev}
+            gap = min(s["box"][1] for s in row) - max(s["box"][3] for s in prev)
+            if 0 in above and 0 not in mine and mine < above and gap < WRAP_GAP * height:
+                prev.extend(row)
+                continue
+        out.append(list(row))
+    return out
+
+
 def _tilt(lines: list[dict], idx: list[int]) -> float:
     """The table's tilt in radians: the median slope of its parts' top edges."""
     angles = [
@@ -97,8 +116,9 @@ def rows_from_lines(lines: list[dict], idx: list[int]) -> list[list[str]]:
     x0 = min(s["box"][0] for s in segs)
     x1 = max(s["box"][2] for s in segs)
     cols = _columns(segs, max(x1 - x0, 1.0)) or [[x0, x1]]
+    height = statistics.median(s["box"][3] - s["box"][1] for s in segs)
     out = []
-    for row in _rows(segs):
+    for row in _join_wrapped(_rows(segs), cols, height):
         cells: list[list[dict]] = [[] for _ in cols]
         for s in row:
             cells[_column_of(s["box"], cols)].append(s)

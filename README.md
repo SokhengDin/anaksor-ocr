@@ -167,6 +167,7 @@ Training data and licences: [model card](https://huggingface.co/Sokheng/anaksor-
 pip install anaksor-ocr             # images, ONNX Runtime backend (no PyTorch)
 pip install "anaksor-ocr[torch]"    # + PyTorch backend: CUDA / Apple MPS, SMTR head, .pth weights
 pip install "anaksor-ocr[all]"      # PyTorch + PDF input + Word export
+pip install "anaksor-ocr[rebuilt-pdf]"   # + rebuilt PDF (PyMuPDF, AGPL-3.0)
 ```
 
 Python 3.11+. Weights (about 100 MB) download to `~/.cache/anaksor` on first use. For CUDA,
@@ -198,6 +199,7 @@ anaksor *.jpg -o out/ -f json           # one JSON per image
 anaksor scan.pdf --pages 1-3,7 --device cuda
 anaksor letter.jpg -o letter.docx --regions   # header, footer, logos, stamps, formulas
 anaksor passport.jpg --regions -f fields      # the document's kind and fields, as JSON
+anaksor scan.jpg --regions -o scan.pdf -f rebuilt-pdf   # the page rebuilt as a PDF, like the Word file
 anaksor --fetch-models                  # download the weights ahead of time (--regions: the layout model too)
 ```
 

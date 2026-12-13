@@ -7,8 +7,8 @@ import json
 import sys
 from pathlib import Path
 
-FORMATS = ("text", "json", "pdf", "docx", "fields")
-_EXT = {"text": ".txt", "json": ".json", "pdf": ".pdf", "docx": ".docx", "fields": ".json"}
+FORMATS = ("text", "json", "pdf", "docx", "rebuilt-pdf", "fields")
+_EXT = {"text": ".txt", "json": ".json", "pdf": ".pdf", "docx": ".docx", "rebuilt-pdf": ".pdf", "fields": ".json"}
 _BY_EXT = {".txt": "text", ".md": "text", ".json": "json", ".pdf": "pdf", ".docx": "docx"}
 
 
@@ -40,7 +40,7 @@ def build_parser() -> argparse.ArgumentParser:
         description="Khmer OCR: images and PDFs to text, JSON, searchable PDF or Word.",
         epilog=(
             "Examples:\n  anaksor photo.jpg\n  anaksor scan.pdf -o scan.docx\n  anaksor a.jpg b.png -o out/ -f json\n"
-            "  anaksor --regions passport.jpg -f fields"
+            "  anaksor --regions passport.jpg -f fields\n  anaksor --regions scan.jpg -o scan.pdf -f rebuilt-pdf"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -52,7 +52,8 @@ def build_parser() -> argparse.ArgumentParser:
         "-f",
         "--format",
         choices=FORMATS,
-        help="fields: the document's kind and fields as JSON (passport, ID card, form, tables...); "
+        help="pdf: page images with selectable text; rebuilt-pdf: the page rebuilt like the Word file; "
+        "fields: the document's kind and fields as JSON (passport, ID card, form, tables...); "
         "default: from the output's extension, else text",
     )
     p.add_argument("--pages", type=parse_pages, help="PDF pages to read, e.g. 1-3,5 (default: all)")
@@ -110,7 +111,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("give at least one image or PDF")
     fmt = args.format or _BY_EXT.get(args.output.suffix.lower() if args.output else "", "text")
     many = len(args.inputs) > 1
-    if fmt in ("pdf", "docx") and args.output is None:
+    if fmt in ("pdf", "docx", "rebuilt-pdf") and args.output is None:
         parser.error(f"{fmt} output needs -o FILE")
     if many and args.output is not None and args.output.suffix and not args.output.is_dir():
         parser.error("several inputs: -o must be a directory")
@@ -121,6 +122,15 @@ def main(argv: list[str] | None = None) -> int:
     from . import export, fields
     from .inputs import InputError
     from .ocr import OCR
+
+    if fmt == "rebuilt-pdf":
+        from .export.rebuilt_pdf import _pymupdf
+
+        try:
+            _pymupdf()
+        except ImportError as e:
+            print(f"anaksor: {e}", file=sys.stderr)
+            return 1
 
     try:
         ocr = OCR(
@@ -138,9 +148,10 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     status = 0
+    pictures = fmt in ("docx", "rebuilt-pdf") and args.regions
     for src in args.inputs:
         try:
-            pages = ocr.read(src, pages=args.pages, dpi=args.dpi, keep_images=fmt == "pdf" or (fmt == "docx" and args.regions))
+            pages = ocr.read(src, pages=args.pages, dpi=args.dpi, keep_images=fmt == "pdf" or pictures)
         except (InputError, ImportError) as e:
             print(f"anaksor: {src}: {e}", file=sys.stderr)
             status = 1
@@ -154,6 +165,8 @@ def main(argv: list[str] | None = None) -> int:
             data = json.dumps({"file": str(src), **fields.extract(pages)}, ensure_ascii=False, indent=1) + "\n"
         elif fmt == "pdf":
             data = export.to_pdf(pages, title=src.stem)
+        elif fmt == "rebuilt-pdf":
+            data = export.to_rebuilt_pdf(pages, title=src.stem)
         else:
             data = export.to_docx(pages, title=src.stem, highlight_low=args.highlight_low)
         if out is None:

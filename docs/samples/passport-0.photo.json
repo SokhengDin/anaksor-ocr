@@ -1,0 +1,274 @@
+{
+ "schema": 1,
+ "kind": "passport",
+ "fields": {
+  "document_code": "P",
+  "issuing_country": "UTO",
+  "surname": "SAO",
+  "given_names": "PISETH",
+  "document_number": "K64759382",
+  "nationality": "UTO",
+  "birth_date": "1972-07-15",
+  "sex": "F",
+  "expiry_date": "2028-06-14",
+  "place_of_birth": "KAMPOT",
+  "issue_date": "2018-06-15"
+ },
+ "details": {
+  "document_code": {
+   "value": "P",
+   "source": "mrz",
+   "printed": "P",
+   "mrz": "P",
+   "check": null,
+   "agree": true,
+   "score": 0.829
+  },
+  "issuing_country": {
+   "value": "UTO",
+   "source": "mrz",
+   "printed": "UTC",
+   "mrz": "UTO",
+   "check": null,
+   "agree": false,
+   "score": 0.829
+  },
+  "surname": {
+   "value": "SAO",
+   "source": "mrz",
+   "printed": "SAO",
+   "mrz": "SAO",
+   "check": null,
+   "agree": true,
+   "score": 0.829
+  },
+  "given_names": {
+   "value": "PISETH",
+   "source": "mrz",
+   "printed": "PISETH",
+   "mrz": "PISETH",
+   "check": null,
+   "agree": true,
+   "score": 0.829
+  },
+  "document_number": {
+   "value": "K64759382",
+   "source": "mrz",
+   "printed": "K64759382",
+   "mrz": "K64759382",
+   "check": true,
+   "agree": true,
+   "score": 0.829
+  },
+  "nationality": {
+   "value": "UTO",
+   "source": "mrz",
+   "printed": "UTOPIAN",
+   "mrz": "UTO",
+   "check": null,
+   "agree": null,
+   "score": 0.829
+  },
+  "birth_date": {
+   "value": "1972-07-15",
+   "source": "mrz",
+   "printed": "1972-07-15",
+   "mrz": "1972-07-15",
+   "check": true,
+   "agree": true,
+   "score": 0.829
+  },
+  "sex": {
+   "value": "F",
+   "source": "mrz",
+   "printed": "F",
+   "mrz": "F",
+   "check": null,
+   "agree": true,
+   "score": 0.829
+  },
+  "expiry_date": {
+   "value": "2028-06-14",
+   "source": "mrz",
+   "printed": "2028-06-14",
+   "mrz": "2028-06-14",
+   "check": true,
+   "agree": true,
+   "score": 0.829
+  },
+  "place_of_birth": {
+   "value": "KAMPOT",
+   "source": "printed",
+   "printed": "KAMPOT",
+   "mrz": null,
+   "check": null,
+   "agree": null,
+   "score": 0.987
+  },
+  "issue_date": {
+   "value": "2018-06-15",
+   "source": "printed",
+   "printed": "2018-06-15",
+   "mrz": null,
+   "check": null,
+   "agree": null,
+   "score": 0.997
+  }
+ },
+ "warnings": [
+  {
+   "code": "fields_disagree",
+   "field": "issuing_country",
+   "printed": "UTC",
+   "mrz": "UTO"
+  }
+ ],
+ "mrz": {
+  "format": "TD3",
+  "lines": [
+   "P<UTOSAO<<PISETH<<<<<<<<<<<<<<<<<<<<<<<<<<<<",
+   "K647593822UTO7207152F2806147<<<<<<<<<<<<<<02"
+  ],
+  "document_code": "P",
+  "issuing_country": "UTO",
+  "surname": "SAO",
+  "given_names": "PISETH",
+  "names_certain": true,
+  "document_number": "K64759382",
+  "nationality": "UTO",
+  "birth_date": "1972-07-15",
+  "sex": "F",
+  "expiry_date": "2028-06-14",
+  "optional": "",
+  "checks": {
+   "number": true,
+   "birth_date": true,
+   "expiry_date": true,
+   "personal_number": true,
+   "composite": true
+  },
+  "valid": true
+ },
+ "pairs": [
+  {
+   "label": "ប្រភេទ / Type",
+   "value": "P",
+   "page": 1,
+   "lines": [
+    3
+   ],
+   "section": "រដ្ឋអូតូពី / UTOPIA លិខិតឆ្លងដែន / PASSPORT",
+   "score": 0.961
+  },
+  {
+   "label": "លេខកូដប្រទេស / Code",
+   "value": "UTC",
+   "page": 1,
+   "lines": [
+    3
+   ],
+   "section": "រដ្ឋអូតូពី / UTOPIA លិខិតឆ្លងដែន / PASSPORT",
+   "score": 0.961
+  },
+  {
+   "label": "លេខលិខិតឆ្លងដែន / Passport No.",
+   "value": "K64759382",
+   "page": 1,
+   "lines": [
+    4
+   ],
+   "section": "រដ្ឋអូតូពី / UTOPIA លិខិតឆ្លងដែន / PASSPORT",
+   "score": 0.961
+  },
+  {
+   "label": "នាមត្រកូល / Surname",
+   "value": "SAO",
+   "page": 1,
+   "lines": [
+    5
+   ],
+   "section": "រដ្ឋអូតូពី / UTOPIA លិខិតឆ្លងដែន / PASSPORT",
+   "score": 0.977
+  },
+  {
+   "label": "នាមខ្លួន / Given names",
+   "value": "PISETH",
+   "page": 1,
+   "lines": [
+    6
+   ],
+   "section": "រដ្ឋអូតូពី / UTOPIA លិខិតឆ្លងដែន / PASSPORT",
+   "score": 0.993
+  },
+  {
+   "label": "សញ្ជាតិ / Nationality",
+   "value": "UTOPIAN",
+   "page": 1,
+   "lines": [
+    7
+   ],
+   "section": "រដ្ឋអូតូពី / UTOPIA លិខិតឆ្លងដែន / PASSPORT",
+   "score": 0.982
+  },
+  {
+   "label": "ថ្ងៃខែឆ្នាំកំណើត / Date of birth",
+   "value": "15 JUL 1972",
+   "page": 1,
+   "lines": [
+    8
+   ],
+   "section": "រដ្ឋអូតូពី / UTOPIA លិខិតឆ្លងដែន / PASSPORT",
+   "score": 0.999
+  },
+  {
+   "label": "ភេទ / Sex",
+   "value": "F",
+   "page": 1,
+   "lines": [
+    9
+   ],
+   "section": "រដ្ឋអូតូពី / UTOPIA លិខិតឆ្លងដែន / PASSPORT",
+   "score": 0.968
+  },
+  {
+   "label": "ទីកន្លែងកំណើត / Place of birth",
+   "value": "KAMPOT",
+   "page": 1,
+   "lines": [
+    10
+   ],
+   "section": "រដ្ឋអូតូពី / UTOPIA លិខិតឆ្លងដែន / PASSPORT",
+   "score": 0.987
+  },
+  {
+   "label": "ថ្ងៃចេញ / Date of issue",
+   "value": "15 JUN 2018",
+   "page": 1,
+   "lines": [
+    11
+   ],
+   "section": "រដ្ឋអូតូពី / UTOPIA លិខិតឆ្លងដែន / PASSPORT",
+   "score": 0.997
+  },
+  {
+   "label": "ថ្ងៃផុតកំណត់ / Date of expiry",
+   "value": "14 JUN 2028",
+   "page": 1,
+   "lines": [
+    12
+   ],
+   "section": "រដ្ឋអូតូពី / UTOPIA លិខិតឆ្លងដែន / PASSPORT",
+   "score": 0.979
+  }
+ ],
+ "sections": [
+  {
+   "title": "រដ្ឋអូតូពី / UTOPIA លិខិតឆ្លងដែន / PASSPORT",
+   "level": 0,
+   "page": 1,
+   "text": "ប្រភេទ / Type: P លេខកូដប្រទេស / Code: UTC\nលេខលិខិតឆ្លងដែន / Passport No.: K64759382\nនាមត្រកូល / Surname: SAO\n\nនាមខ្លួន / Given names: PISETH\nPHOTO សញ្ជាតិ / Nationality: UTOPIAN\nថ្ងៃខែឆ្នាំកំណើត / Date of birth: 15 JUL 1972\nភេទ / Sex: F\nទីកន្លែងកំណើត / Place of birth: KAMPOT\nថ្ងៃចេញ / Date of issue: 15 JUN 2018\nថ្ងៃផុតកំណត់ / Date of expiry: 14 JUN 2028\n\nP<UTOSAO<<PISETH<<<<<<<<<<<<<<<<<<<<<<<<{\n\nK647593822UTO7207152F2806147<<<<<<<<<<<<<<02"
+  }
+ ],
+ "tables": [],
+ "formulas": []
+}

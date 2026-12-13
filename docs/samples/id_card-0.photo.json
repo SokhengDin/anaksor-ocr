@@ -1,0 +1,287 @@
+{
+ "schema": 1,
+ "kind": "id_card",
+ "fields": {
+  "document_code": "ID",
+  "issuing_country": "UTO",
+  "surname": "LY",
+  "given_names": "SOKHA",
+  "document_number": "694775159",
+  "nationality": "UTO",
+  "birth_date": "2003-08-22",
+  "sex": "M",
+  "expiry_date": "2030-05-30",
+  "name": "លី សុខា",
+  "height_cm": 171,
+  "place_of_birth": "ខេត្តបាត់ដំបង",
+  "address": "ផ្ទះលេខ ៤៩ ផ្លូវ ៦០ រាជធានីភ្នំពេញ",
+  "issue_date": "2020-05-31",
+  "name_latin": "LY SOKHA",
+  "marks": "ប្រជ្រុយលើចិញ្ចើមខាងស្តាំ"
+ },
+ "details": {
+  "document_code": {
+   "value": "ID",
+   "source": "mrz",
+   "printed": null,
+   "mrz": "ID",
+   "check": null,
+   "agree": null,
+   "score": 0.531
+  },
+  "issuing_country": {
+   "value": "UTO",
+   "source": "mrz",
+   "printed": null,
+   "mrz": "UTO",
+   "check": null,
+   "agree": null,
+   "score": 0.531
+  },
+  "surname": {
+   "value": "LY",
+   "source": "mrz",
+   "printed": null,
+   "mrz": "LY",
+   "check": null,
+   "agree": null,
+   "score": 0.531
+  },
+  "given_names": {
+   "value": "SOKHA",
+   "source": "mrz",
+   "printed": null,
+   "mrz": "SOKHA",
+   "check": null,
+   "agree": null,
+   "score": 0.531
+  },
+  "document_number": {
+   "value": "694775159",
+   "source": "mrz",
+   "printed": "694775159",
+   "mrz": "694775159",
+   "check": true,
+   "agree": true,
+   "score": 0.531
+  },
+  "nationality": {
+   "value": "UTO",
+   "source": "mrz",
+   "printed": null,
+   "mrz": "UTO",
+   "check": null,
+   "agree": null,
+   "score": 0.531
+  },
+  "birth_date": {
+   "value": "2003-08-22",
+   "source": "mrz",
+   "printed": "2003-08-22",
+   "mrz": "2003-08-22",
+   "check": true,
+   "agree": true,
+   "score": 0.531
+  },
+  "sex": {
+   "value": "M",
+   "source": "mrz",
+   "printed": "M",
+   "mrz": "M",
+   "check": null,
+   "agree": true,
+   "score": 0.531
+  },
+  "expiry_date": {
+   "value": "2030-05-30",
+   "source": "mrz",
+   "printed": "2030-05-30",
+   "mrz": "2030-05-30",
+   "check": true,
+   "agree": true,
+   "score": 0.531
+  },
+  "name": {
+   "value": "លី សុខា",
+   "source": "printed",
+   "printed": "លី សុខា",
+   "mrz": null,
+   "check": null,
+   "agree": null,
+   "score": 1.0
+  },
+  "height_cm": {
+   "value": 171,
+   "source": "printed",
+   "printed": 171,
+   "mrz": null,
+   "check": null,
+   "agree": null,
+   "score": 0.966
+  },
+  "place_of_birth": {
+   "value": "ខេត្តបាត់ដំបង",
+   "source": "printed",
+   "printed": "ខេត្តបាត់ដំបង",
+   "mrz": null,
+   "check": null,
+   "agree": null,
+   "score": 0.97
+  },
+  "address": {
+   "value": "ផ្ទះលេខ ៤៩ ផ្លូវ ៦០ រាជធានីភ្នំពេញ",
+   "source": "printed",
+   "printed": "ផ្ទះលេខ ៤៩ ផ្លូវ ៦០ រាជធានីភ្នំពេញ",
+   "mrz": null,
+   "check": null,
+   "agree": null,
+   "score": 0.99
+  },
+  "issue_date": {
+   "value": "2020-05-31",
+   "source": "printed",
+   "printed": "2020-05-31",
+   "mrz": null,
+   "check": null,
+   "agree": null,
+   "score": 1.0
+  },
+  "name_latin": {
+   "value": "LY SOKHA",
+   "source": "printed",
+   "printed": "LY SOKHA",
+   "mrz": null,
+   "check": null,
+   "agree": null,
+   "score": 0.997
+  },
+  "marks": {
+   "value": "ប្រជ្រុយលើចិញ្ចើមខាងស្តាំ",
+   "source": "printed",
+   "printed": "ប្រជ្រុយលើចិញ្ចើមខាងស្តាំ",
+   "mrz": null,
+   "check": null,
+   "agree": null,
+   "score": 0.961
+  }
+ },
+ "warnings": [],
+ "mrz": {
+  "format": "TD1",
+  "lines": [
+   "IDUTO6947751599<<<<<<<<<<<<<<<",
+   "0308223M3005305UTO<<<<<<<<<<<8",
+   "LY<<SOKHA<<<<<<<<<<<<<<<<<<<<<"
+  ],
+  "document_code": "ID",
+  "issuing_country": "UTO",
+  "surname": "LY",
+  "given_names": "SOKHA",
+  "names_certain": true,
+  "document_number": "694775159",
+  "nationality": "UTO",
+  "birth_date": "2003-08-22",
+  "sex": "M",
+  "expiry_date": "2030-05-30",
+  "optional": "",
+  "checks": {
+   "number": true,
+   "birth_date": true,
+   "expiry_date": true,
+   "composite": true
+  },
+  "valid": true
+ },
+ "pairs": [
+  {
+   "label": "គោត្តនាមនិងនាម",
+   "value": "លី សុខា",
+   "page": 1,
+   "lines": [
+    2
+   ],
+   "section": "អត្តសញ្ញាណប័ណ្ណ រដ្ឋអូតូពី គំរូ SPECIMEN",
+   "score": 1.0
+  },
+  {
+   "label": "ថ្ងៃខែឆ្នាំកំណើត",
+   "value": "22.08.20031",
+   "page": 1,
+   "lines": [
+    4
+   ],
+   "section": "អត្តសញ្ញាណប័ណ្ណ រដ្ឋអូតូពី គំរូ SPECIMEN",
+   "score": 0.966
+  },
+  {
+   "label": "ភេទ",
+   "value": "ប្រុស",
+   "page": 1,
+   "lines": [
+    4
+   ],
+   "section": "អត្តសញ្ញាណប័ណ្ណ រដ្ឋអូតូពី គំរូ SPECIMEN",
+   "score": 0.966
+  },
+  {
+   "label": "កម្ពស់",
+   "value": "171 ស.ម",
+   "page": 1,
+   "lines": [
+    4
+   ],
+   "section": "អត្តសញ្ញាណប័ណ្ណ រដ្ឋអូតូពី គំរូ SPECIMEN",
+   "score": 0.966
+  },
+  {
+   "label": "ទីកន្លែងកំណើត",
+   "value": "ខេត្តបាត់ដំបង",
+   "page": 1,
+   "lines": [
+    5
+   ],
+   "section": "អត្តសញ្ញាណប័ណ្ណ រដ្ឋអូតូពី គំរូ SPECIMEN",
+   "score": 0.97
+  },
+  {
+   "label": "អាសយដ្ឋាន",
+   "value": "ផ្ទះលេខ ៤៩ ផ្លូវ ៦០ រាជធានីភ្នំពេញ",
+   "page": 1,
+   "lines": [
+    6
+   ],
+   "section": "អត្តសញ្ញាណប័ណ្ណ រដ្ឋអូតូពី គំរូ SPECIMEN",
+   "score": 0.99
+  },
+  {
+   "label": "សុពលភាព",
+   "value": "31.05.2020 ដល់ថ្ងៃ 30.05.2030",
+   "page": 1,
+   "lines": [
+    7
+   ],
+   "section": "អត្តសញ្ញាណប័ណ្ណ រដ្ឋអូតូពី គំរូ SPECIMEN",
+   "score": 1.0
+  },
+  {
+   "label": "កិនភាគ",
+   "value": "ប្រជ្រុយលើចិញ្ចើមខាងស្តាំ",
+   "page": 2,
+   "lines": [
+    1
+   ],
+   "section": "អត្តសញ្ញាណប័ណ្ណ រដ្ឋអូតូពី គំរូ SPECIMEN",
+   "score": 0.961
+  }
+ ],
+ "sections": [
+  {
+   "title": "អត្តសញ្ញាណប័ណ្ណ រដ្ឋអូតូពី គំរូ SPECIMEN",
+   "level": 0,
+   "page": 1,
+   "text": "694775159\n\nគោត្តនាមនិងនាម: លី សុខា\n\nLY SOKHA\n\nថ្ងៃខែឆ្នាំកំណើត: 22.08.20031 ភេទៈ ប្រុស កម្ពស់: 171 ស.ម\nPHOTO ទីកន្លែងកំណើត: ខេត្តបាត់ដំបង\n\nអាសយដ្ឋាន: ផ្ទះលេខ ៤៩ ផ្លូវ ៦០ រាជធានីភ្នំពេញ\nសុពលភាព: 31.05.2020 ដល់ថ្ងៃ 30.05.2030\n\nកិនភាគ: ប្រជ្រុយលើចិញ្ចើមខាងស្តាំ\n\nIDUTO6947751599<<<<<<<<<<<<<<<\n\n0308223M3005305UTO<<<<<<<<<<<8\n\nLY<<SOKHA<t<<<ttttttttttt<{"
+  }
+ ],
+ "tables": [],
+ "formulas": []
+}

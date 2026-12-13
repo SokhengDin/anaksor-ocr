@@ -59,7 +59,8 @@ def test_fields(tmp_path, fake_ocr, capsys):
     assert cli.main([str(src), "-f", "fields"]) == 0
     data = json.loads(capsys.readouterr().out)
     assert data["file"] == str(src) and data["kind"] == "document" and data["mrz"] is None
-    assert set(data) == {"file", "kind", "fields", "mrz", "pairs", "sections", "tables", "formulas"}
+    keys = {"file", "schema", "kind", "fields", "details", "warnings", "mrz", "pairs", "sections", "tables", "formulas"}
+    assert set(data) == keys
 
 
 def test_errors(tmp_path, fake_ocr, capsys):

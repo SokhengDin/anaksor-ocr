@@ -243,10 +243,13 @@ data["fields"]      # {"surname": "SOK", "birth_date": "1990-01-15", "document_n
 
 | Key | Value |
 |---|---|
+| `schema` | `1`; a key's meaning changes only with a new number |
 | `kind` | `passport` (TD3 machine-readable zone, or a passport title with its fields), `id_card` (TD1/TD2 zone, or a card title with its fields), `form` (much of the body is label: value pairs, more of them than table rows), else `document` |
 | `fields` | passport and ID card: `document_code`, `issuing_country`, `document_number`, `surname`, `given_names`, `name`, `name_latin`, `nationality`, `birth_date`, `sex`, `height_cm`, `place_of_birth`, `address`, `issue_date`, `expiry_date`, `marks`, as far as the card prints them |
+| `details` | per field: `value`, `source` (`mrz` or `printed`), the `printed` and `mrz` values, `check` (its check digit: `True`, `False`, `None` when unreadable), `agree` (printed and zone the same?), `score` (the lowest recogniser confidence of its lines) |
+| `warnings` | what a KYC check should look at, each `{"code", ...}`: `no_mrz`, `mrz_check_failed` and `mrz_check_unreadable` (+ `check`), `names_guessed`, `missing` (+ `field`), `fields_disagree` (+ `field`, `printed`, `mrz`), `low_confidence` (+ `field`, `score` under 0.85; not for a zone value its check digits prove), `expired` (+ `expiry_date`) |
 | `mrz` | the machine-readable zone: its fields, each check digit's verdict, and `valid` |
-| `pairs` | every label: value pair (`label`, `value`, `page`, `lines`) with the `section` it falls in |
+| `pairs` | every label: value pair (`label`, `value`, `page`, `lines`, `score`) with the `section` it falls in |
 | `sections` | headings in order: `title`, `level` (0 is the document's title), `page`, `text` |
 | `tables` | each table's `rows` of cell texts, from the line parts or from the API's table `html` |
 | `formulas` | each formula's `box`, `number` ("(1)" beside it), `ocr_text`, `inline`; `latex` is `None` |
@@ -254,8 +257,12 @@ data["fields"]      # {"surname": "SOK", "birth_date": "1990-01-15", "document_n
 - Printed labels are Khmer, English or both ("នាមត្រកូល / Surname") and match loosely, so a
   misread letter still finds its field. Dates become ISO dates, sex `M` or `F`.
 - Machine-readable zones (ICAO 9303) are read with their check digits; letters and digits
-  misread for each other are put back field by field. A zone whose check digits all hold
-  overrides the printed values; otherwise it only fills gaps.
+  misread for each other are put back field by field. Fillers (`<`) the recogniser drops,
+  merges or reads as other marks don't shift the fields: each is read from its own end of
+  the line.
+- Each field takes the zone's value when its check digit holds; names, sex and codes, which
+  have none, take it when every check digit holds; otherwise the printed value. Where the
+  two differ, `warnings` says so.
 - Pairs: `label: value`, `label ៖ value`, dotted leaders, a value far to the right (another
   part or line at the same height), several pairs on one line, and values that wrap. Each
   pair's section is the nearest heading above it, in its own column first.
@@ -265,8 +272,38 @@ data["fields"]      # {"surname": "SOK", "birth_date": "1990-01-15", "document_n
 - A value the detector misses can't be paired. Small or isolated text (an invoice number set
   apart) is found with a second detection scale: `ocr(image, scales=(1.0, 1.6))`.
 
+- Tables: rows of a page photographed at a slant are straightened first.
+
 Limits: no signatures, checkboxes or handwriting; no LaTeX for formulas; a misread value stays
-misread.
+misread. It reads what a document says; it does not tell a genuine document from a forged one,
+or its holder from someone else.
+
+### Measured on synthetic documents
+
+`tools/synthetic.py` makes documents with known answers (made-up people and numbers, the test
+state UTO, every page marked SPECIMEN), reads each one clean, scanned, photographed on a desk,
+at half resolution and with glare, and scores `extract` check by check. Five of each kind, one
+detection scale; the share of checks right:
+
+| Kind | clean | scan | photo | low | glare |
+|---|---|---|---|---|---|
+| passport | 100% | 100% | 100% | 94% | 100% |
+| ID card (front and back) | 95% | 100% | 100% | 98% | 95% |
+| form | 98% | 100% | 100% | 100% | 98% |
+| invoice table | 100% | 100% | 100% | 99% | 100% |
+| formula page | 100% | 100% | 100% | 100% | 100% |
+| two-page document | 98% | 100% | 95% | 100% | 98% |
+
+What still fails: a Khmer vowel at the very end of a line is sometimes dropped ("ដារា" read
+"ដារ"); a TD1 composite check digit next to a run of fillers is unreadable (`None`, and a
+`mrz_check_unreadable` warning) while the number and both dates verify; a passport's zone at
+half resolution; a chapter heading whose number and name aren't joined. Pages, results and the
+full report: [`docs/samples/`](docs/samples/).
+
+```bash
+python tools/synthetic.py make  bench --count 5      # needs Chromium (Playwright's headless shell)
+python tools/synthetic.py run   bench                # bench/report.md
+```
 
 ## Weights
 

@@ -1,0 +1,65 @@
+{
+ "schema": 1,
+ "kind": "document",
+ "fields": {},
+ "details": {},
+ "warnings": [],
+ "mrz": null,
+ "pairs": [
+  {
+   "label": "ហើយរូបមន្តទីពីរគឺ",
+   "value": "",
+   "page": 1,
+   "lines": [
+    6
+   ],
+   "section": null,
+   "score": 1.0
+  }
+ ],
+ "sections": [
+  {
+   "title": null,
+   "level": null,
+   "page": 1,
+   "text": "គំរូ SPECIMEN"
+  },
+  {
+   "title": "មេរៀនទី៣ រូបមន្តគណិតវិទ្យា",
+   "level": 0,
+   "page": 1,
+   "text": "រូបមន្តខាងក្រោមត្រូវបានប្រើក្នុងលំហាត់ទាំងអស់នៃមេរៀននេះ។\n\nហើយរូបមន្តទីពីរគឺ៖\n\na2 + b2 = c2 (2)"
+  }
+ ],
+ "tables": [],
+ "formulas": [
+  {
+   "page": 1,
+   "block": 3,
+   "box": [
+    411,
+    276,
+    778,
+    373
+   ],
+   "number": "1",
+   "ocr_text": "-b t Vb2 - 4ac\nx =\n2a",
+   "latex": null,
+   "inline": false
+  },
+  {
+   "page": 1,
+   "block": 5,
+   "box": [
+    489,
+    504,
+    698,
+    546
+   ],
+   "number": "2",
+   "ocr_text": "a2 + b2 = c2",
+   "latex": null,
+   "inline": false
+  }
+ ]
+}

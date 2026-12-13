@@ -1,12 +1,14 @@
 """Table rows and cells.
 
 A table block (``OCR(regions=True)``) holds its lines' text; the recogniser reads one row of a
-table as one line with a part per cell, each part with its own box. Cells are those parts:
+table as one line with a part per cell, each part with its own box. Cells are those parts,
+taken on a straightened table when the page is turned (by the median slope of the parts):
 
     rows     parts whose heights overlap, chained, so a two-line header cell or a cell set
              in the middle of a taller row stays in its row
-    columns  the x-spans of the narrower parts merged where they overlap; each part goes to
-             the column it overlaps most (a part spanning several columns: the first)
+    columns  the x-spans of the narrower parts merged where they overlap or nearly touch (a
+             gap under 0.8 of the text height: a centred header over left-aligned numbers);
+             each part goes to the column it overlaps most (spanning several: the first)
     cell     the parts of one row and column, top to bottom, one per line
 
 A result that carries the table's structure as HTML (the OCR API's ``tables``) is read from
@@ -15,12 +17,17 @@ that instead.
 
 from __future__ import annotations
 
+import math
+import statistics
 from html.parser import HTMLParser
 
 from .common import rect, segments, v_overlap
 
 ROW_OVERLAP = 0.3
 WIDE = 0.6
+COLUMN_GAP = 0.8
+MIN_EDGE = 20
+MIN_TILT = math.radians(0.2)
 
 
 def _rows(segs: list[dict]) -> list[list[dict]]:
@@ -38,9 +45,10 @@ def _rows(segs: list[dict]) -> list[list[dict]]:
 
 def _columns(segs: list[dict], width: float) -> list[list[float]]:
     spans = sorted([s["box"][0], s["box"][2]] for s in segs if s["box"][2] - s["box"][0] <= WIDE * width)
+    gap = COLUMN_GAP * statistics.median(s["box"][3] - s["box"][1] for s in segs)
     cols: list[list[float]] = []
     for x0, x1 in spans:
-        if cols and x0 <= cols[-1][1]:
+        if cols and x0 <= cols[-1][1] + gap:
             cols[-1][1] = max(cols[-1][1], x1)
         else:
             cols.append([x0, x1])
@@ -56,8 +64,33 @@ def _column_of(box, cols) -> int:
     return min(range(len(cols)), key=lambda k: abs(centre - (cols[k][0] + cols[k][1]) / 2))
 
 
+def _tilt(lines: list[dict], idx: list[int]) -> float:
+    """The table's tilt in radians: the median slope of its parts' top edges."""
+    angles = [
+        math.atan2(q[1][1] - q[0][1], q[1][0] - q[0][0])
+        for i in idx
+        for q in (lines[i].get("quads") or [lines[i]["box"]])
+        if q[1][0] - q[0][0] > MIN_EDGE
+    ]
+    return statistics.median(angles) if angles else 0.0
+
+
+def _straight(line: dict, angle: float) -> dict:
+    """The line turned back by ``angle`` (its box and quads)."""
+    c, s = math.cos(angle), math.sin(angle)
+
+    def turn(pts):
+        return [[x * c + y * s, -x * s + y * c] for x, y in pts]
+
+    return {**line, "box": turn(line["box"]), "quads": [turn(q) for q in line.get("quads") or []]}
+
+
 def rows_from_lines(lines: list[dict], idx: list[int]) -> list[list[str]]:
-    """A table's rows of cell texts from its lines."""
+    """A table's rows of cell texts from its lines, straightened first when the page is
+    turned."""
+    angle = _tilt(lines, idx)
+    if abs(angle) > MIN_TILT:
+        lines = {i: _straight(lines[i], angle) for i in idx}
     segs = [s for i in idx for s in segments(lines[i])]
     if not segs:
         return []

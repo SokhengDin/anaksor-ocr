@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12-13)
 
 - Fields: `anaksor.fields.extract(pages)` and `anaksor -f fields` return a document's kind
   (`passport`, `id_card`, `form` or `document`) and its contents as data:

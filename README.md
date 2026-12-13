@@ -65,15 +65,76 @@ ANLONG VENG
 
 Passports, ID cards, forms, tables, formulas and documents, as data with
 [`anaksor.fields`](#fields). These are made-up specimens (invented people and numbers, the test
-state UTO), photographed on a desk: the lines and regions found on the left, what
-`fields.extract` returned on the right.
+state UTO), photographed on a desk.
 
-<img src="https://raw.githubusercontent.com/SokhengDin/anaksor-ocr/master/docs/images/fields-passport.jpg" alt="A photographed specimen passport with its lines boxed, beside its fields: every value from the machine-readable zone verified by its check digits, and one warning that the printed country code was misread">
-<img src="https://raw.githubusercontent.com/SokhengDin/anaksor-ocr/master/docs/images/fields-id_card.jpg" alt="The front and back of a photographed specimen Khmer ID card, beside its fields from the zone and the printed labels, with no warnings">
-<img src="https://raw.githubusercontent.com/SokhengDin/anaksor-ocr/master/docs/images/fields-form.jpg" alt="A photographed Khmer form in three sections, beside its label and value pairs grouped by section">
-<img src="https://raw.githubusercontent.com/SokhengDin/anaksor-ocr/master/docs/images/fields-table.jpg" alt="A photographed Khmer invoice at a slant, beside its table rebuilt row by row and its date and customer pairs">
-<img src="https://raw.githubusercontent.com/SokhengDin/anaksor-ocr/master/docs/images/fields-formula.jpg" alt="A photographed page with two numbered formulas, beside the formulas found with their numbers and the page's heading">
-<img src="https://raw.githubusercontent.com/SokhengDin/anaksor-ocr/master/docs/images/fields-document.jpg" alt="Two photographed pages of a Khmer document, beside its outline: title, chapters and articles with their levels and pages">
+<table>
+  <tr>
+    <td width="34%"><img src="https://raw.githubusercontent.com/SokhengDin/anaksor-ocr/master/docs/images/sample-passport.jpg" alt="A photographed specimen passport with 15 detected lines boxed, the first zone line in red"></td>
+    <td width="33%"><img src="https://raw.githubusercontent.com/SokhengDin/anaksor-ocr/master/docs/images/sample-id_card-front.jpg" alt="The front of a photographed specimen Khmer ID card with 8 detected lines boxed"></td>
+    <td width="33%"><img src="https://raw.githubusercontent.com/SokhengDin/anaksor-ocr/master/docs/images/sample-form.jpg" alt="A photographed Khmer form in three sections with 17 detected lines boxed"></td>
+  </tr>
+  <tr>
+    <td>A passport: 15 lines; every zone value proved by its check digits</td>
+    <td>An ID card: 8 lines on the front, the zone on the back</td>
+    <td>A form: 17 lines, as label and value pairs in three sections</td>
+  </tr>
+  <tr>
+    <td><img src="https://raw.githubusercontent.com/SokhengDin/anaksor-ocr/master/docs/images/sample-table.jpg" alt="A photographed Khmer invoice at a slant with 14 detected lines boxed"></td>
+    <td><img src="https://raw.githubusercontent.com/SokhengDin/anaksor-ocr/master/docs/images/sample-formula.jpg" alt="A photographed page with two numbered formulas and 8 detected lines boxed"></td>
+    <td><img src="https://raw.githubusercontent.com/SokhengDin/anaksor-ocr/master/docs/images/sample-document-p1.jpg" alt="The first page of a photographed Khmer document with 12 detected lines boxed"></td>
+  </tr>
+  <tr>
+    <td>An invoice at a slant: 14 lines, as a table row by row</td>
+    <td>A formula page: 8 lines; two formulas with their numbers</td>
+    <td>A document: 12 lines on page 1, as an outline of chapters and articles</td>
+  </tr>
+</table>
+
+The passport, as data. `-f fields` prints the document's kind and fields as JSON; here `jq`
+keeps the parts a KYC check reads first:
+
+```console
+$ anaksor --regions docs/samples/passport-0-page.photo.jpg -f fields | jq '{kind, fields, warnings, mrz_valid: .mrz.valid}'
+{
+  "kind": "passport",
+  "fields": {
+    "document_code": "P",
+    "issuing_country": "UTO",
+    "surname": "SAO",
+    "given_names": "PISETH",
+    "document_number": "K64759382",
+    "nationality": "UTO",
+    "birth_date": "1972-07-15",
+    "sex": "F",
+    "expiry_date": "2028-06-14",
+    "place_of_birth": "KAMPOT",
+    "issue_date": "2018-06-15"
+  },
+  "warnings": [
+    {
+      "code": "fields_disagree",
+      "field": "surname",
+      "printed": "SAC",
+      "mrz": "SAO"
+    }
+  ],
+  "mrz_valid": true
+}
+```
+
+The printed surname was misread as SAC; the field keeps the machine-readable zone's SAO and
+the disagreement comes back as a warning to review. The same from Python:
+
+```python
+import anaksor
+
+pages = anaksor.OCR(regions=True).read("docs/samples/passport-0-page.photo.jpg")
+data = anaksor.fields.extract(pages)
+data["kind"], data["fields"]["document_number"], data["mrz"]["valid"]
+# ('passport', 'K64759382', True)
+```
+
+Each page above, its full result and how to make more are in [`docs/samples/`](docs/samples/).
 
 ## Accuracy, speed and limitations
 

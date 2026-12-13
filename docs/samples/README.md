@@ -4,12 +4,8 @@ Made-up documents from `tools/synthetic.py` (every person, number and place inve
 issuing state is the test state UTO; every page marked SPECIMEN), each read with
 `anaksor.OCR(regions=True)` and `anaksor.fields.extract`.
 
-![Passport](../images/fields-passport.jpg)
-![ID card](../images/fields-id_card.jpg)
-![Form](../images/fields-form.jpg)
-![Invoice](../images/fields-table.jpg)
-![Formulas](../images/fields-formula.jpg)
-![Document](../images/fields-document.jpg)
+The photographed pages with each detected line boxed are pictured in the main
+[README](../../README.md#what-it-reads).
 
 | Document | Pages | Result |
 |---|---|---|

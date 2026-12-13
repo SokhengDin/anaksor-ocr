@@ -27,8 +27,8 @@
   touch are one column.
 - `tools/synthetic.py`: made-up passports, ID cards, forms, invoices, formula pages and
   documents with known answers, read clean, scanned, photographed, at half resolution and with
-  glare, and scored field by field; sample results in `docs/samples/`, and a picture of each
-  kind's page beside its result in the README.
+  glare, and scored field by field; sample results in `docs/samples/`, and each kind's
+  photographed page with its lines boxed in the README.
 
 ## 0.3.0 (2026-12-13)
 

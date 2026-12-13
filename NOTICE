@@ -5,3 +5,13 @@ The networks in src/anaksor/nets are written for anaksor from the papers they im
 (DBNet, RepViT, SVTRv2, SMTR, CPPD; see README.md). Their layer layout and tensor names follow
 the OpenOCR implementations (https://github.com/Topdu/OpenOCR, Apache License 2.0) that
 the released models were trained with, so those checkpoints load unchanged.
+
+The page layout network in src/anaksor/nets/rtdetr.py is adapted from PaddleX
+(https://github.com/PaddlePaddle/PaddleX, Copyright (c) 2025 PaddlePaddle Authors) and
+Hugging Face transformers (https://github.com/huggingface/transformers, Copyright 2024 The
+HuggingFace Inc. team), both under the Apache License 2.0.
+
+The page layout weights (layout_pp_doclayout_plus_l_latest.safetensors, its config.json and
+its ONNX export) are PP-DocLayout_plus-L by PaddlePaddle
+(https://huggingface.co/PaddlePaddle/PP-DocLayout_plus-L_safetensors), Apache License 2.0,
+re-hosted unchanged at https://huggingface.co/Sokheng/anaksor-ocr.

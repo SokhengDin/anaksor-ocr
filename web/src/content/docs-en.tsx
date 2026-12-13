@@ -187,6 +187,68 @@ export const sections: DocSection[] = [
     ),
   },
   {
+    id: "regions",
+    title: "Page regions",
+    body: (
+      <>
+        <p>
+          Optionally, anaksor also finds the parts of a page: header, footer, titles, logos and pictures, stamps, formulas and tables. It is off by
+          default because it needs an extra 126 MB download and a few more seconds per page.
+        </p>
+        <CodeBlock lang="python" caption="Python" {...cb} code={dedent`
+            ocr = anaksor.OCR(regions=True)
+            result = ocr("letter.jpg")
+            for block in result["blocks"]:
+                print(block["type"], block.get("role") or block.get("kind"))
+          `} />
+        <CodeBlock lang="bash" caption="Command line" {...cb} code={dedent`
+            # Word: headers and footers in their place, logos and stamps as pictures
+            $ anaksor letter.jpg -o letter.docx --regions
+          `} />
+        <dl className={fields}>
+          <dt>
+            <code>type</code>
+          </dt>
+          <dd>
+            <code>text</code>, <code>figure</code>, <code>seal</code> (a stamp), <code>formula</code> or <code>table</code>.
+          </dd>
+          <dt>
+            <code>role</code>
+          </dt>
+          <dd>
+            For text: <code>header</code>, <code>footer</code>, <code>doc_title</code>, <code>title</code>, <code>footnote</code>,{" "}
+            <code>page_number</code>, <code>caption</code>, <code>formula_number</code> or <code>text</code>.
+          </dd>
+          <dt>
+            <code>kind</code>
+          </dt>
+          <dd>
+            For pictures: <code>logo</code> (small, near the top of the page), <code>image</code> or <code>chart</code>.
+          </dd>
+          <dt>
+            <code>ring_text</code>
+          </dt>
+          <dd>For a round stamp: the text around its ring, read again after the ring is laid out straight.</dd>
+          <dt>
+            <code>ocr_text</code>
+          </dt>
+          <dd>For a formula: what was read in it. Formulas are left out of the page text.</dd>
+        </dl>
+        <p>
+          In the Word file, each page keeps its own header and footer, and logos, stamps and formulas are cut from the page as pictures. The
+          searchable PDF still holds every line.
+        </p>
+        <div className={note}>
+          <Icon name="info" />
+          <p>
+            Not yet: signatures aren&apos;t found, formulas aren&apos;t turned into editable math, tables come back as text without rows and
+            columns, and the part finder hasn&apos;t been trained on Khmer pages.
+          </p>
+        </div>
+      </>
+    ),
+  },
+  {
     id: "options",
     title: "Options",
     body: (

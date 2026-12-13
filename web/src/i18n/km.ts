@@ -91,6 +91,10 @@ export const km: Dict = {
         text: "អត្ថបទធម្មតា, JSON ដែលមាន box និង confidence score នៃបន្ទាត់នីមួយៗ, searchable PDF ឬឯកសារ Word។",
       },
       {
+        term: "ផ្នែកនៃទំព័រ",
+        text: "ជាជម្រើស៖ រក header, footer, ចំណងជើង, logo, ត្រា, រូបមន្ត និងតារាង អានអក្សរជុំវិញត្រាមូល ហើយដាក់ header និង footer ទៅក្នុង header និង footer នៃឯកសារ Word។",
+      },
+      {
         term: "នៅលើកុំព្យូទ័ររបស់អ្នក",
         text: "pip install anaksor-ocr run លើ ONNX Runtime ដោយមិនត្រូវការ PyTorch។ បន្ថែម PyTorch ដើម្បីប្រើ CUDA ឬ Apple GPU (MPS)។",
       },

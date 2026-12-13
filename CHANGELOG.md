@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (2026-12-13)
 
 - Fields, from a run on synthetic documents (ID card, passport, form, invoice, letter: 33/52
   checks on 0.3.0, 51/52 now, 52/52 with `scales=(1.0, 1.6)`):

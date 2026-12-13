@@ -6,6 +6,7 @@
 name: layout-pp-doclayout-plus-l
 kind: layout
 weights:
+  revision: 76198a4912bfa4ab4c02aabe18afe8b29dd2c39e   # Hub commit that added these files
   file: layout_pp_doclayout_plus_l_latest.safetensors
   sha256: fa00c2cf5285eeec58c47d5c91d0950f34d61af8a2a484137790278cca899b98
   onnx: layout_pp_doclayout_plus_l_latest.onnx

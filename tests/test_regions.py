@@ -19,7 +19,16 @@ from anaksor.layout_detector import NEEDS_TORCH, LayoutDetector
 from anaksor.models import LAYOUT_DEFAULT, load_spec
 from anaksor.nets import build_layout
 from anaksor.nets.rtdetr import DEFAULT_CONFIG, LABELS, checkpoint_names
-from anaksor.regions import figure_kind, is_round, merge_regions, page_text, read_seal, unwrap_seal, usable_regions
+from anaksor.regions import (
+    figure_kind,
+    footer_by_position,
+    is_round,
+    merge_regions,
+    page_text,
+    read_seal,
+    unwrap_seal,
+    usable_regions,
+)
 
 W, H = 1000, 1400
 
@@ -312,6 +321,27 @@ def test_a_footnote_level_with_the_footer_is_footer():
         ("footer", [2, 3]),
         ("footer", [4, 5]),
     ]
+
+
+def test_footer_by_position():
+    def blk(role, y0, y1, kind="text"):
+        return {"type": kind, "role": role, "box": rect(100, y0, 900, y1), "lines": []}
+
+    def roles(blocks, width=W, height=H):
+        footer_by_position(blocks, width, height)
+        return [b["role"] for b in blocks]
+
+    letter = [
+        blk("doc_title", 40, 80),
+        blk("text", 200, 500),
+        blk("text", 1250, 1280),
+        blk("text", 1290, 1320),
+        blk("page_number", 1340, 1370),
+    ]
+    assert roles(letter) == ["doc_title", "text", "footer", "footer", "page_number"]
+    assert roles([blk("text", 200, 1220), blk("text", 1250, 1280)]) == ["text", "text"]
+    assert roles([blk("text", 200, 500), blk("text", 1250, 1280), blk(None, 1300, 1390, "table")]) == ["text", "text", None]
+    assert roles([blk("text", 200, 500), blk("text", 1250, 1280)], width=H, height=W) == ["text", "text"]
 
 
 def test_word_footer_in_columns():

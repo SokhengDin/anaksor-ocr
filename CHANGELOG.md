@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- Fields, from a run on synthetic documents (ID card, passport, form, invoice, letter: 33/52
+  checks on 0.3.0, 51/52 now, 52/52 with `scales=(1.0, 1.6)`):
+  - a numbered heading needs a dot ("1.", "2.3"): a date ("១២ មេសា ១៩៩៨") or a phone number
+    is no heading; lettered headings ("ក.", "A.") rank between Article and numbers;
+  - a pair's section is the nearest heading above it, in its own column first;
+  - a heading is never a bare label or a value;
+  - a `:` between digits (a time "៧:៣០") is no separator, and a line part that ends in a
+    separator takes the line's next parts as its value;
+  - pairs in a header or footer don't make a page a form, nor do a few pairs over a bigger
+    table (an invoice).
+- Page regions: text the layout model leaves as body at the foot of a portrait page, set apart
+  from the body, is footer (a letterhead's address and phone number).
+
 ## 0.3.0 (2026-12-13)
 
 - Fields: `anaksor.fields.extract(pages)` and `anaksor -f fields` return a document's kind

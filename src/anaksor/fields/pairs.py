@@ -1,6 +1,8 @@
 """Label and value pairs, as forms, cards and passports print them.
 
-    label: value          ``:``, ``៖`` or ``ៈ`` after the label
+    label: value          ``:``, ``៖`` or ``ៈ`` after the label (a ``:`` between digits, as in a
+                          time "៧:៣០", is none); a part of the line that ends in one takes
+                          the line's next parts as its value
     label ...... value    a run of dots or underscores between them
     label        value    the value far to the right: another part of the line, or another
                           line at the same height (a dotted leader the recogniser doesn't read)
@@ -8,8 +10,9 @@
     label: value          a value that wraps: the next line of the block, in the same script,
            ...more        with no label of its own, joins it
 
-A label is short (a few words, no full stop, no "="); an empty value counts only for a one-word label
-("លេខគណនីចាស់:"), so a sentence ending in a colon isn't taken for one.
+A label is short (a few words, no full stop, no "="); an empty value counts only for a one-word
+label ("លេខគណនីចាស់:"), so a sentence ending in a colon isn't taken for one. A heading (a title
+block, or a line that reads like one: "ក. ...", "ផ្នែកទី២ ...") is neither a bare label nor a value.
 """
 
 from __future__ import annotations
@@ -17,8 +20,10 @@ from __future__ import annotations
 import re
 
 from .common import blocks_of, is_khmer, segments, v_overlap
+from .outline import heading_rank
 
-SEPARATOR = re.compile(r"\s*(?::(?!//)|[៖ៈ]|\.{3,}|…+|_{3,})\s*")
+SEPARATOR = re.compile(r"\s*(?:(?<![0-9០-៩]):(?!//|[0-9០-៩])|[៖ៈ]|\.{3,}|…+|_{3,})\s*")
+ENDS_IN_SEPARATOR = re.compile(r"(?:" + SEPARATOR.pattern + r")$")
 LEADERS = re.compile(r"^[\s.…_\-]*$")
 MAX_LABEL_WORDS = 5
 MAX_LABEL_CHARS = 48
@@ -62,7 +67,15 @@ def split_pairs(text: str) -> list[tuple[str, str]]:
 
 def _line_pairs(line: dict, heading: bool) -> list[tuple[str, str]]:
     segs = segments(line)
-    found = [p for seg in segs for p in split_pairs(seg["text"])]
+    found, k = [], 0
+    while k < len(segs):
+        text = segs[k]["text"]
+        k += 1
+        if ENDS_IN_SEPARATOR.search(text):
+            while k < len(segs) and not SEPARATOR.search(segs[k]["text"]):
+                text += " " + segs[k]["text"]
+                k += 1
+        found += split_pairs(text)
     if not found and len(segs) >= 2 and not heading and _is_label(segs[0]["text"]):
         found = [(segs[0]["text"], " ".join(s["text"] for s in segs[1:]))]
     return found
@@ -82,7 +95,7 @@ def page_pairs(page: dict, page_no: int = 1) -> list[dict]:
             continue
         for i in b["lines"]:
             order.append(i)
-            heading[i] = b.get("role") in HEADING_ROLES
+            heading[i] = b.get("role") in HEADING_ROLES or heading_rank(lines[i]["text"].strip()) is not None
             block_of[i] = k
     found = {i: _line_pairs(lines[i], heading[i]) for i in order}
 
@@ -97,7 +110,7 @@ def page_pairs(page: dict, page_no: int = 1) -> list[dict]:
         own = segments(lines[i])[-1]["box"]
         best = None
         for j in order:
-            if j == i or j in taken or j in partner or found[j]:
+            if j == i or j in taken or j in partner or found[j] or heading[j]:
                 continue
             box = segments(lines[j])[0]["box"]
             if box[0] > own[2] and v_overlap(box, own) >= 0.5 and (best is None or box[0] < best[1]):

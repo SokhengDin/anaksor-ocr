@@ -232,6 +232,95 @@ def test_formulas():
     assert fields.extract(page)["pairs"] == []
 
 
+def test_times_and_values_in_the_next_part():
+    assert pairs.split_pairs("ចាប់ពីម៉ោង ៧:៣០ ព្រឹក") == []
+    assert pairs.split_pairs("ម៉ោង៖ ៧:៣០") == [("ម៉ោង", "៧:៣០")]
+    lines = [
+        _line("កាលបរិច្ឆេទ៖ 13.12.2026", 100, 100, 700, 130, parts=[("កាលបរិច្ឆេទ៖", 100, 300), ("13.12.2026", 470, 700)]),
+        _line("Date of birth: 15 JAN 1990", 100, 140, 700, 170, parts=[("Date of birth:", 100, 300), ("15 JAN 1990", 470, 700)]),
+        _line(
+            "Account ...... 0012 Sex: F",
+            100,
+            180,
+            900,
+            210,
+            parts=[("Account ......", 100, 300), ("0012", 470, 600), ("Sex: F", 700, 900)],
+        ),
+    ]
+    page = _page(lines, [([0, 1, 2], "text", "text")])
+    assert [(p["label"], p["value"]) for p in pairs.page_pairs(page)] == [
+        ("កាលបរិច្ឆេទ", "13.12.2026"),
+        ("Date of birth", "15 JAN 1990"),
+        ("Account", "0012"),
+        ("Sex", "F"),
+    ]
+
+
+def test_dates_and_phone_numbers_are_no_headings():
+    page = _text_page(
+        [
+            ("ក. ព័ត៌មានផ្ទាល់ខ្លួន", 100, 100, 500, "text"),
+            ("១២ មេសា ១៩៩៨", 100, 140, 500, "text"),
+            ("012 345 678", 100, 180, 500, "text"),
+            ("13.12.2026 ថ្ងៃប្រជុំ", 100, 220, 500, "text"),
+            ("ខ. ការងារ", 100, 280, 500, "text"),
+            ("1. Scope", 100, 320, 500, "text"),
+            ("1.2. Terms", 100, 360, 500, "text"),
+        ]
+    )
+    assert [(s["title"], s["level"]) for s in outline.sections([page])] == [
+        ("ក. ព័ត៌មានផ្ទាល់ខ្លួន", 1),
+        ("ខ. ការងារ", 1),
+        ("1. Scope", 2),
+        ("1.2. Terms", 3),
+    ]
+
+
+def test_section_in_its_own_column():
+    page = _text_page(
+        [
+            ("ក. ព័ត៌មានផ្ទាល់ខ្លួន", 60, 100, 450, "text"),
+            ("ឈ្មោះ៖ ចាន់ សុភា", 60, 140, 450, "text"),
+            ("ភេទ៖ ស្រី", 60, 180, 450, "text"),
+            ("ខ. ការងារ", 550, 100, 940, "text"),
+            ("ស្ថាប័ន៖ សាកលវិទ្យាល័យ", 550, 140, 940, "text"),
+            ("តួនាទី៖ និស្សិត", 550, 180, 940, "text"),
+        ]
+    )
+    got = [(p["label"], p["section"]) for p in fields.extract(page)["pairs"]]
+    assert got == [
+        ("ឈ្មោះ", "ក. ព័ត៌មានផ្ទាល់ខ្លួន"),
+        ("ភេទ", "ក. ព័ត៌មានផ្ទាល់ខ្លួន"),
+        ("ស្ថាប័ន", "ខ. ការងារ"),
+        ("តួនាទី", "ខ. ការងារ"),
+    ]
+
+
+def test_letters_and_invoices_are_no_forms():
+    letter = _text_page(
+        [
+            ("សេចក្តីជូនដំណឹង", 300, 100, 700, "title"),
+            ("អគ្គនាយកដ្ឋានសូមជូនដំណឹងដល់សាលារៀនទាំងអស់។", 100, 200, 900, "text"),
+            ("អាសយដ្ឋាន៖ មហាវិថីព្រះនរោត្តម", 100, 1250, 600, "footer"),
+            ("Address: Preah Norodom Blvd", 100, 1285, 600, "footer"),
+            ("ទូរសព្ទ៖ 023 123 456", 600, 1250, 900, "footer"),
+            ("Email: info@example.edu.kh", 600, 1285, 900, "footer"),
+        ]
+    )
+    assert fields.extract(letter)["kind"] == "document"
+
+    rows = [("វិក្កយបត្រ / INVOICE", 100, 40, 700, "title")]
+    rows += [(t, 100, 100 + 40 * k, 700, "text") for k, t in enumerate(("លេខ៖ 0142", "កាលបរិច្ឆេទ៖ 13.12.2026", "អតិថិជន៖ ហាង"))]
+    rows += [(f"{k} ក្រដាស {k}0 ៤,៥០០", 100, 300 + 40 * k, 700, "text") for k in range(1, 6)]
+    rows += [("សរុបរួម៖ ១៣១,០០០ ៛", 500, 560, 900, "text")]
+    invoice = _text_page(rows)
+    invoice["blocks"] = (
+        invoice["blocks"][:4] + [{**invoice["blocks"][4], "type": "table", "lines": list(range(4, 9))}] + invoice["blocks"][9:]
+    )
+    data = fields.extract(invoice)
+    assert data["kind"] == "document" and len(data["pairs"]) == 4 and len(data["tables"]) == 1
+
+
 def test_api_shape():
     page = _text_page([("Name: SOK", 100, 100, 400, "text"), ("Sex: F", 100, 140, 400, "text")])
     page["results"] = page.pop("blocks")

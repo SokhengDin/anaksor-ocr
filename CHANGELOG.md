@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (2026-12-13)
 
 - Fields, from a run on synthetic documents (ID card, passport, form, invoice, letter: 33/52
   checks on 0.3.0, 51/52 now, 52/52 with `scales=(1.0, 1.6)`):
@@ -14,6 +14,21 @@
     table (an invoice).
 - Page regions: text the layout model leaves as body at the foot of a portrait page, set apart
   from the body, is footer (a letterhead's address and phone number).
+- Fields for KYC: `schema` (1), `details` (each field's value, source, printed and zone values,
+  check digit verdict, agreement and recogniser score) and `warnings` (no zone, a check digit
+  failed or unreadable, names guessed, a field missing, printed and zone values that differ, low
+  confidence, expired); each pair has a `score`.
+- Machine-readable zones: fillers the recogniser drops, merges or misreads no longer shift the
+  fields; a check digit is `True`, `False` or `None` (unreadable); a zone value wins field by
+  field when its check digit holds.
+- Bilingual labels on one line ("ប្រភេទ / Type: P   លេខកូដប្រទេស / Code: UTO") split into
+  their pairs.
+- Tables: rows of a page photographed at a slant are straightened; column spans that nearly
+  touch are one column.
+- `tools/synthetic.py`: made-up passports, ID cards, forms, invoices, formula pages and
+  documents with known answers, read clean, scanned, photographed, at half resolution and with
+  glare, and scored field by field; sample results in `docs/samples/`, and each kind's
+  photographed page with its lines boxed in the README.
 
 ## 0.3.0 (2026-12-13)
 

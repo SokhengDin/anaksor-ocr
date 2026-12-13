@@ -1,5 +1,7 @@
 """Fields: machine-readable zones, label: value pairs, cards, forms, tables, formulas, outline."""
 
+import datetime
+
 from conftest import rect
 
 from anaksor import fields
@@ -58,7 +60,61 @@ def test_td1_with_misreads():
     assert mrz.find(["a short line", "ថ្ងៃខែឆ្នាំកំណើត 15.01.1990 ភេទ ស្រី"]) is None
 
 
+def test_fillers_read_wrong():
+    collapsed = ["PUTOERIKSSON<ANNA<MARIA<<<<<<<<<<<<<<<<<<<", TD3[1]]
+    fmt, lines, _ = mrz.find(collapsed)
+    z = mrz.parse(fmt, lines)
+    assert fmt == "TD3" and z["valid"] and (z["document_code"], z["issuing_country"]) == ("P", "UTO")
+    assert (z["surname"], z["given_names"], z["names_certain"]) == ("ERIKSSON", "ANNA MARIA", False)
+
+    garbled = ["I<UTOD231458907<<<<<<<<<<<<", "7408122F1204159UTO<<tttttt6", "ERIKSSON<<ANNA<MARIA<<<<<{"]
+    fmt, lines, _ = mrz.find(garbled)
+    z = mrz.parse(fmt, lines)
+    assert fmt == "TD1" and z["valid"] and z["document_number"] == "D23145890" and z["names_certain"]
+    unreadable = mrz.parse(*mrz.find([garbled[0], "7408122F1204159UTO<<tttttttt)", garbled[2]])[:2])
+    assert unreadable["checks"]["composite"] is None and unreadable["checks"]["number"] is True
+    assert not unreadable["valid"]
+    assert mrz.find(["This guide sets out how offices keep their records", "Passport No.: K64759382 and more"]) is None
+
+
+def test_verdicts_and_warnings():
+    page = _text_page(
+        [
+            ("PASSPORT", 300, 40, 700, "title"),
+            ("Surname: ERIKSSON", 100, 100, 500, "text"),
+            ("Given names: ANNA MARIA", 100, 140, 500, "text"),
+            ("Date of birth: 13 AUG 1974", 100, 180, 500, "text"),
+            ("PUTOERIKSSON<ANNA<MARIA<<<<<<<<<<<<<<<<<<<", 100, 900, 900, "text"),
+            (TD3[1], 100, 940, 900, "text"),
+        ]
+    )
+    data = fields.extract(page, today=datetime.date(2026, 12, 13))
+    d = data["details"]
+    assert data["schema"] == 1 and data["kind"] == "passport"
+    assert d["surname"]["source"] == "printed" and d["surname"]["agree"] is True
+    assert d["birth_date"] == {
+        "value": "1974-08-12",
+        "source": "mrz",
+        "printed": "1974-08-13",
+        "mrz": "1974-08-12",
+        "check": True,
+        "agree": False,
+        "score": None,
+    }
+    codes = [(w["code"], w.get("field") or w.get("check")) for w in data["warnings"]]
+    assert ("fields_disagree", "birth_date") in codes and ("expired", None) in codes
+    assert not any(c in ("names_guessed", "missing", "no_mrz") for c, _ in codes)
+    assert data["fields"]["given_names"] == "ANNA MARIA" and data["fields"]["nationality"] == "UTO"
+
+    for line, score in zip(page["lines"], (0.99, 0.6, 0.99, 0.99, 0.5, 0.5)):
+        line["rec_score"] = score
+    data = fields.extract(page, today=datetime.date(2026, 12, 13))
+    low = [w["field"] for w in data["warnings"] if w["code"] == "low_confidence"]
+    assert data["details"]["birth_date"]["score"] == 0.5 and low == ["surname"]
+
+
 def test_split_pairs():
+    assert pairs.split_pairs("ប្រភេទ / Type: P   លេខកូដប្រទេស / Code: UTO") == [("ប្រភេទ / Type", "P"), ("លេខកូដប្រទេស / Code", "UTO")]
     assert pairs.split_pairs("ឈ្មោះ៖ សុខ សុភា") == [("ឈ្មោះ", "សុខ សុភា")]
     assert pairs.split_pairs("Name: SOK  Sex: F") == [("Name", "SOK"), ("Sex", "F")]
     assert pairs.split_pairs("ហត្ថលេខា: ..........") == [("ហត្ថលេខា", "")]

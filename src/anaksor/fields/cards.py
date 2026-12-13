@@ -2,8 +2,9 @@
 
 Printed labels (Khmer or English, or both: "នាមត្រកូល / Surname") are matched to field names
 loosely, so one misread letter ("កិនភាគ" for "ភិនភាគ") still finds its field. Dates become ISO
-dates, sex M or F. Where a machine-readable zone holds (every check digit right), its values
-win over the printed ones; printed fields fill in what it doesn't carry (address, height...).
+dates, sex M or F. The machine-readable zone and the printed fields are weighed field by field
+(:func:`verify`): a zone value whose check digit holds wins; printed fields fill in what the
+zone doesn't carry (address, height...).
 Card-only details: a lone 9-digit number is the card number, an all-capitals Latin line right
 under the Khmer name is the name in Latin letters.
 """
@@ -85,27 +86,33 @@ def _clean(name: str, value: str) -> dict:
     return {name: value}
 
 
-def printed_fields(pairs: list[dict], lines: list[str]) -> dict:
+def printed(pairs: list[dict], lines: list[str]) -> dict[str, tuple]:
     """Named fields from the printed label: value pairs, plus a lone card number and the Latin
-    name line."""
+    name line: ``{field: (value, line indices)}``."""
     out: dict = {}
     for p in pairs:
         name = field_of(p["label"])
         if name is None or not p["value"]:
             continue
         for k, v in _clean(name, p["value"]).items():
-            out.setdefault(k, v)
+            out.setdefault(k, (v, p["lines"]))
     texts = [t.strip() for t in lines]
     if "document_number" not in out:
-        number = next((digits(t) for t in texts if _CARD_NUMBER.match(digits(t))), None)
-        if number:
-            out["document_number"] = number
+        i = next((i for i, t in enumerate(texts) if _CARD_NUMBER.match(digits(t))), None)
+        if i is not None:
+            out["document_number"] = (digits(texts[i]), [i])
     name_pair = next((p for p in pairs if field_of(p["label"]) == "name"), None)
     if name_pair and "name_latin" not in out:
         after = name_pair["lines"][-1] + 1
         if after < len(texts) and _LATIN_NAME.match(texts[after]):
-            out["name_latin"] = texts[after]
+            out["name_latin"] = (texts[after], [after])
     return out
+
+
+def printed_fields(pairs: list[dict], lines: list[str]) -> dict:
+    """Named fields from the printed label: value pairs, plus a lone card number and the Latin
+    name line."""
+    return {k: v for k, (v, _) in printed(pairs, lines).items()}
 
 
 def kind_of(texts: list[str], mrz: dict | None, fields: dict) -> str | None:
@@ -135,15 +142,61 @@ MRZ_FIELDS = (
 )
 
 
-def merge(printed: dict, mrz: dict | None) -> dict:
-    """The printed fields, with the machine-readable zone's values over them when it holds."""
-    out = dict(printed)
-    if mrz and mrz["valid"]:
-        for k in MRZ_FIELDS:
-            if mrz.get(k):
-                out[k] = mrz[k]
-    elif mrz:
-        for k in MRZ_FIELDS:
-            if mrz.get(k):
-                out.setdefault(k, mrz[k])
+CHECKED = {"document_number": "number", "birth_date": "birth_date", "expiry_date": "expiry_date"}
+NAMES = ("surname", "given_names")
+CODES = ("nationality", "issuing_country")
+
+
+def _plain(v) -> str:
+    return re.sub(r"[^0-9A-Z]", "", digits(str(v)).upper())
+
+
+def _agree(k: str, m, p) -> bool | None:
+    if m in (None, "") or p in (None, ""):
+        return None
+    if k in CODES and len(_plain(p)) != 3:
+        return None
+    return _plain(m) == _plain(p)
+
+
+def verify(printed: dict, mrz: dict | None) -> dict:
+    """Each field's value and why: ``{field: {"value", "source", "printed", "mrz", "check",
+    "agree"}}``. ``source`` is "mrz" or "printed"; ``check`` the check digit's verdict for the
+    document number and the dates (True, False, None: none or unreadable); ``agree`` whether
+    the printed value and the zone's say the same (None: only one of them, or not comparable,
+    as a nationality printed in words).
+
+    A zone value whose check digit holds wins. Names, sex and codes carry no check digit of
+    their own: the zone's win when every check holds, else the printed ones. When the zone's
+    surname / given names split is a guess (``names_certain`` False) and the printed names
+    hold the same letters, the printed split is taken."""
+    out: dict = {}
+    names_from_print = (
+        mrz is not None
+        and not mrz.get("names_certain", True)
+        and all(printed.get(k) for k in NAMES)
+        and _plain(mrz["surname"] + mrz["given_names"]) == _plain(printed["surname"] + printed["given_names"])
+    )
+    for k in MRZ_FIELDS:
+        m = mrz.get(k) if mrz else None
+        p = printed.get(k)
+        if not m and not p:
+            continue
+        check = mrz["checks"].get(CHECKED[k]) if mrz and k in CHECKED else None
+        if k in NAMES and names_from_print:
+            value, source = p, "printed"
+        elif m and (check is True or k not in CHECKED and mrz["valid"] or not p):
+            value, source = m, "mrz"
+        else:
+            value, source = p, "printed"
+        agree = True if k in NAMES and names_from_print else _agree(k, m, p)
+        out[k] = {"value": value, "source": source, "printed": p, "mrz": m, "check": check, "agree": agree}
+    for k, p in printed.items():
+        if k not in out:
+            out[k] = {"value": p, "source": "printed", "printed": p, "mrz": None, "check": None, "agree": None}
     return out
+
+
+def merge(printed: dict, mrz: dict | None) -> dict:
+    """Each field's value as :func:`verify` chooses it."""
+    return {k: d["value"] for k, d in verify(printed, mrz).items()}

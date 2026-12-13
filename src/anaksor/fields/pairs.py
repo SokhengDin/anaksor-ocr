@@ -45,7 +45,8 @@ def _value(s: str) -> str:
 
 def split_pairs(text: str) -> list[tuple[str, str]]:
     """``label: value`` pairs in one piece of text; several when it holds several labels
-    (the label before each separator is the last word before it)."""
+    (the label before each separator is the last word before it, or the last three when they
+    read "Khmer / English")."""
     pieces = SEPARATOR.split(text)
     if len(pieces) < 2:
         return []
@@ -56,7 +57,8 @@ def split_pairs(text: str) -> list[tuple[str, str]]:
         value, nxt = piece, ""
         if not last:
             words = piece.split()
-            value, nxt = " ".join(words[:-1]), (words[-1] if words else "")
+            cut = 3 if len(words) >= 3 and words[-2] == "/" else 1
+            value, nxt = " ".join(words[:-cut]), " ".join(words[-cut:])
         value = _value(value)
         if not _is_label(label, empty_value=not value):
             return out

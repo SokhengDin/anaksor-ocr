@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.2.0 (2026-12-13)
+
+- Page regions, opt in: `OCR(regions=True)` / `anaksor --regions`. A layout model (RT-DETR-L
+  with PaddlePaddle's PP-DocLayout_plus-L weights, Apache-2.0) runs once per page, threshold 0.5,
+  and every block gets a `type`:
+  - `text` blocks get a `role`: `header`, `footer`, `doc_title`, `title`, `footnote`,
+    `page_number`, `caption`, `formula_number` or `text`. A line belongs to the smallest region
+    holding its centre, and a block splits where its lines change region.
+  - `figure` blocks (`kind`: `logo`, `image` or `chart`; a logo is an image of at most 6% of the
+    page whose centre is in its top 22%), `seal` and `formula` blocks, with the layout `score`.
+  - Round stamps (aspect at most 1.3) are unwrapped with a polar warp (cut at 6 o'clock, outer
+    edge up) and read again: `ring_text`, `ring_score`.
+  - Formulas: `latex` is `None`, `ocr_text` keeps the recogniser's reading, and the page `text`
+    leaves formulas out.
+  - `table` blocks with their lines' text.
+  - Score floors: formula 0.6, everything else 0.5.
+- Word export with regions: one section per page; header, footer and page-number blocks go into
+  that page's Word header and footer; figures, stamps and formulas are cropped from the page
+  image as pictures. The searchable PDF keeps every line in its text layer.
+- Off by default: the layout model is a 126 MB download (134 MB as ONNX) and takes about 2.5 s
+  per page on a 2-core CPU. With `regions=False` the results are the same as 0.1.4.
+- Both backends run the layout model. Its ONNX export matches PyTorch on 20 pages (same labels
+  and box counts, boxes within 0.001 px). `tools/export_onnx.py --layout` exports it.
+- The layout network is ported to plain PyTorch (`anaksor.nets.rtdetr`), with no OpenOCR or
+  Paddle dependency, and loads the published `.safetensors` weights unchanged. The weights,
+  their `config.json` and the ONNX graph are re-hosted at `Sokheng/anaksor-ocr`.
+
+Limits of page regions in this release:
+
+1. No signature detection: the layout model has no signature class; that needs a fine-tune.
+2. No LaTeX for formulas: `latex` stays `None`.
+3. Tables come back as text only, with no structure.
+4. Regions run on both backends: the ONNX export passed its check, so they don't need the
+   torch backend.
+5. The layout model is not fine-tuned on Khmer pages.
+
 ## 0.1.4 (2026-11-04)
 
 - Mobile DBNet++ (`det-repvit-dbpp-v1`) is the default detector: `anaksor.OCR()` uses it with

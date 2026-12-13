@@ -92,6 +92,7 @@ look slightly better than it is.
   recogniser saw little real English during training.
 - Handwriting and decorative lettering are weak. Check each line's `rec_score`, or use
   `--highlight-low` for Word output.
+- Page regions (`regions=True`) have their own limits; see [Page regions](#page-regions).
 
 Training data and its licences are listed in the model card on
 [Hugging Face](https://huggingface.co/Sokheng/anaksor-ocr).
@@ -103,6 +104,7 @@ Training data and its licences are listed in the model card on
 | Detection | Mobile DBNet++ (RepViT backbone, Adaptive Scale Fusion), trained on KhmerST photos and synthetic pages, at every angle |
 | Recognition | SVTRv2 with a CTC head, trained on public Khmer datasets and synthetic lines |
 | Layout | straightens tilted pages, finds columns, groups words into lines and paragraphs; long lines are read in overlapping windows and joined |
+| Page regions (optional) | RT-DETR-L with the PP-DocLayout_plus-L weights: header, footer, titles, figures and logos, stamps, formulas, tables |
 | Runs on | ONNX Runtime (CPU, CUDA) by default; PyTorch (CPU, CUDA, Apple MPS) with `[torch]` |
 
 ## Install
@@ -142,7 +144,8 @@ anaksor scan.pdf -o scan.docx           # Word, layout rebuilt
 anaksor scan.pdf -o scan-searchable.pdf # page images + selectable text
 anaksor *.jpg -o out/ -f json           # one JSON per image
 anaksor scan.pdf --pages 1-3,7 --device cuda
-anaksor --fetch-models                  # download the weights ahead of time
+anaksor letter.jpg -o letter.docx --regions   # header, footer, logos, stamps, formulas
+anaksor --fetch-models                  # download the weights ahead of time (--regions: the layout model too)
 ```
 
 ## Python
@@ -174,6 +177,53 @@ open("scan.docx", "wb").write(anaksor.export.to_docx(pages))
 The detector and recogniser can be used on their own: `anaksor.Detector().detect(img)` and
 `anaksor.Recognizer().recognize([crop, ...])`.
 
+## Page regions
+
+`OCR(regions=True)` (`--regions` on the command line) also runs a layout model once per page
+and labels the page's parts: header, footer, titles, figures and logos, stamps, formulas and
+tables. It is off by default: the model is a 126 MB download (134 MB as ONNX) and takes about
+2.5 s per page on a 2-core CPU.
+
+```python
+ocr = anaksor.OCR(regions=True)
+result = ocr("letter.jpg")
+for block in result["blocks"]:
+    print(block["type"], block.get("role") or block.get("kind"), block["text"][:40])
+```
+
+With regions on, every block has a `type`; without them the result is the same as before.
+
+| Field | Blocks | Value |
+|---|---|---|
+| `type` | all | `text`, `figure`, `seal`, `formula` or `table` |
+| `role` | `text` | `header`, `footer`, `doc_title`, `title`, `footnote`, `page_number`, `caption`, `formula_number` or `text` |
+| `kind` | `figure` | `logo` (an image of at most 6% of the page, its centre in the top 22%), `image` or `chart` |
+| `score` | `figure`, `seal`, `formula`, `table` | the layout model's confidence |
+| `ring_text`, `ring_score` | `seal` | a round stamp's ring text, read again from the unwrapped ring, and its mean confidence |
+| `latex` | `formula` | always `None` (no formula model) |
+| `ocr_text` | `formula` | what the text recogniser read in the formula |
+| `text`, `lines` | all | the text and line indices inside the block, as before |
+
+- A line belongs to the smallest region holding its centre, and a block splits where its lines
+  change region, so a header the reading order glued to a title comes out on its own.
+- Regions below their score floor are ignored: 0.6 for formulas, 0.5 for the rest.
+- `result["text"]` leaves formulas out; their reading stays in `ocr_text` and in `lines`.
+- Word export: one section per page; header, footer and page-number blocks go into that page's
+  Word header and footer, and figures, stamps and formulas are cropped from the page image as
+  pictures (keep the images: `ocr.read(..., keep_images=True)`). The searchable PDF keeps every
+  line in its text layer.
+
+Limits:
+
+1. No signature detection: the layout model has no signature class; that needs a fine-tune.
+2. No LaTeX for formulas: `latex` stays `None`.
+3. Tables come back as text only, with no structure (no rows, columns or `html`).
+4. The layout model is not fine-tuned on Khmer pages.
+
+`anaksor.layout_detector.LayoutDetector` runs the layout model on its own and
+`anaksor.regions` does the routing. Both backends run it and give the same regions (same
+labels and box counts, boxes within 0.001 px on 20 checked pages).
+
 ## Weights
 
 Each model comes as two files. Only the one for your backend is downloaded:
@@ -201,7 +251,12 @@ Downloads are safe and repeatable:
   commit (`5c9f76c`).
 
 **Offline machines:** run `anaksor --fetch-models` on a machine with internet, then copy the
-two files for your backend into `$ANAKSOR_WEIGHTS_DIR` on the offline one.
+two files for your backend into `$ANAKSOR_WEIGHTS_DIR` on the offline one (three with
+`--regions`).
+
+The layout model for page regions is PaddlePaddle's PP-DocLayout_plus-L (Apache-2.0),
+re-hosted unchanged in the same Hugging Face repo with its `config.json`, plus its ONNX export;
+`layout_weights=` passes your own copy.
 
 ### Other models
 
@@ -260,6 +315,8 @@ Layout of the package:
 | `ocr.py` | `OCR`: detect, crop, recognise, lay out |
 | `detector.py`, `recognizer.py` | the two models |
 | `layout.py` | reading order: XY-cut columns, lines, paragraphs |
+| `layout_detector.py` | the page layout model (regions) |
+| `regions.py` | page regions: roles, figures, stamps, formulas, tables |
 | `longline.py` | lines wider than the recogniser's input: windows stitched by CTC positions (CPPD: by text overlap) |
 | `geometry.py` | box maths and crops |
 | `text.py` | Khmer normalisation and the recognition charset |
@@ -268,7 +325,7 @@ Layout of the package:
 | `models.py` | model specs, weights download, checksum and safe loading |
 | `runtime.py` | where the networks run: PyTorch or ONNX Runtime |
 | `onnx_export.py` | ONNX export (fused, dynamic shapes, checked against PyTorch) |
-| `nets/` | the networks: DBNet / DBNet++ (RepViT, ResNet-50-DCN), SVTRv2 with RCTC, SMTR or CPPD heads; `fuse.py` folds batch norms |
+| `nets/` | the networks: DBNet / DBNet++ (RepViT, ResNet-50-DCN), SVTRv2 with RCTC, SMTR or CPPD heads, RT-DETR-L (page layout); `fuse.py` folds batch norms |
 | `db_boxes.py` | text boxes from the detector's probability map |
 | `decoding.py` | charsets, CTC, SMTR and CPPD decoding |
 
@@ -278,7 +335,10 @@ Releasing a new version: see [RELEASING.md](RELEASING.md).
 
 Apache-2.0. The networks are implemented from their papers, with the layer layout and
 tensor names of the [OpenOCR](https://github.com/Topdu/OpenOCR) implementations the models
-were trained with (see [NOTICE](NOTICE)).
+were trained with (see [NOTICE](NOTICE)). The page layout network (`nets/rtdetr.py`) is ported
+from PaddleX and Hugging Face transformers (Apache-2.0), and its weights are PaddlePaddle's
+[PP-DocLayout_plus-L](https://huggingface.co/PaddlePaddle/PP-DocLayout_plus-L_safetensors)
+(Apache-2.0).
 
 - DBNet: Liao et al., *Real-time Scene Text Detection with Differentiable Binarization*, AAAI 2020
 - DBNet++: Liao et al., *Real-Time Scene Text Detection with Differentiable Binarization and Adaptive Scale Fusion*, TPAMI 2022
@@ -286,3 +346,5 @@ were trained with (see [NOTICE](NOTICE)).
 - SVTRv2: Du et al., *SVTRv2: CTC Beats Encoder-Decoder Models in Scene Text Recognition*, ICCV 2025
 - SMTR: Du et al., *Out of Length Text Recognition with Sub-String Matching*, AAAI 2025
 - CPPD: Du et al., *Context Perception Parallel Decoder for Scene Text Recognition*, TPAMI 2025
+- RT-DETR: Zhao et al., *DETRs Beat YOLOs on Real-time Object Detection*, CVPR 2024
+- PP-DocLayout: Sun et al., *PP-DocLayout: A Unified Document Layout Detection Model to Accelerate Large-Scale Data Construction*, 2025

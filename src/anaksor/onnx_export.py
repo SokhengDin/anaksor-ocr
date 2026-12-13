@@ -5,9 +5,11 @@
     export_onnx(anaksor.Recognizer(backend="torch"), "khmer_rec_svtrv2_v3.onnx")
 
 What is exported: the detector's probability map, a recogniser's CTC head (the SMTR head's
-reading loop has a data-dependent length and stays on the torch backend), or a CPPD head.
+reading loop has a data-dependent length and stays on the torch backend), a CPPD head, or the
+page layout model (class logits ++ boxes, one 800x800 image).
 Batch norms are fused first. Shapes are dynamic: any batch, any image size (multiples of 32)
-for the detector, any width (and bucket height) for a recogniser. The graph is checked against PyTorch on a few
+for the detector, any width (and bucket height) for a recogniser; the layout model's input
+is fixed. The graph is checked against PyTorch on a few
 shapes before it is written. Needs ``pip install onnx onnxscript`` (and onnxruntime to check).
 """
 
@@ -23,7 +25,14 @@ import numpy as np
 OPSET = 18
 
 
-def _check(model, path: Path, shapes, atol: float) -> float:
+def _query_diff(got: np.ndarray, ref: np.ndarray) -> float:
+    """Largest distance from a query row to its nearest row on the other side: queries whose
+    scores tie to float rounding may come out of top-k in either order."""
+    d = np.abs(got[:, :, None, :] - ref[:, None, :, :]).max(-1)
+    return float(max(d.min(2).max(), d.min(1).max()))
+
+
+def _check(model, path: Path, shapes, atol: float, layout: bool = False) -> float:
     import onnxruntime as ort
     import torch
 
@@ -31,13 +40,13 @@ def _check(model, path: Path, shapes, atol: float) -> float:
     worst = 0.0
     g = torch.Generator().manual_seed(0)
     for shape in shapes:
-        x = torch.randn(*shape, generator=g)
+        x = torch.rand(*shape, generator=g) if layout else torch.randn(*shape, generator=g)
         with torch.inference_mode():
             ref = model(x).numpy()
         got = sess.run(None, {"image": x.numpy()})[0]
         if got.shape != ref.shape:
             raise RuntimeError(f"exported graph gives shape {got.shape} for {tuple(shape)}, PyTorch {ref.shape}")
-        worst = max(worst, float(np.abs(got - ref).max()))
+        worst = max(worst, _query_diff(got, ref) if layout else float(np.abs(got - ref).max()))
     if worst > atol:
         raise RuntimeError(f"exported graph differs from PyTorch by {worst:.2e} (> {atol:.0e})")
     return worst
@@ -54,6 +63,7 @@ def export_onnx(model, path, check: bool = True, atol: float = 1e-4) -> dict:
     logging.getLogger("torch.onnx").setLevel(logging.ERROR)  # optional-op registration notices
 
     from .detector import Detector
+    from .layout_detector import LayoutDetector
     from .nets.fuse import fuse
     from .recognizer import Recognizer
 
@@ -61,7 +71,15 @@ def export_onnx(model, path, check: bool = True, atol: float = 1e-4) -> dict:
         raise ValueError("export a model loaded with backend='torch'")
     net = copy.deepcopy(model.model).cpu().eval()
     dyn = torch.export.Dim
-    if isinstance(model, Detector):
+    output = "probs"
+    if isinstance(model, LayoutDetector):
+        kind, head, classes = "layout", "rtdetr", len(model.labels)
+        s = model.image_size
+        sample = torch.rand(1, 3, s, s)
+        dims = None
+        shapes = [(1, 3, s, s)]
+        output = "logits_boxes"
+    elif isinstance(model, Detector):
         kind, head, classes = "det", "db", 0
         sample = torch.randn(1, 3, 640, 640)
         dims = {0: dyn("batch", max=64), 2: dyn.AUTO, 3: dyn.AUTO}
@@ -79,7 +97,7 @@ def export_onnx(model, path, check: bool = True, atol: float = 1e-4) -> dict:
         buckets = sorted({tuple(model.resize.shape_for(r * 100, 100)) for r in ratios if r >= 1})
         shapes = [(2 if bw <= 4 * bh else 1, 3, bh, bw) for bw, bh in buckets]  # every fixed bucket, mid, widest
     else:
-        raise TypeError(f"export_onnx takes a Detector or a Recognizer, not {type(model).__name__}")
+        raise TypeError(f"export_onnx takes a Detector, Recognizer or LayoutDetector, not {type(model).__name__}")
     fuse(net)
 
     path = Path(path)
@@ -89,9 +107,9 @@ def export_onnx(model, path, check: bool = True, atol: float = 1e-4) -> dict:
         (sample,),
         str(path),
         dynamo=True,
-        dynamic_shapes={"x": dims},
+        dynamic_shapes=None if dims is None else {"x": dims},
         input_names=["image"],
-        output_names=["probs"],
+        output_names=[output],
         opset_version=OPSET,
         external_data=False,
         verbose=False,
@@ -105,5 +123,5 @@ def export_onnx(model, path, check: bool = True, atol: float = 1e-4) -> dict:
     onnx.save(proto, str(path))
     del proto
     gc.collect()  # the export's intermediate graphs before running the check
-    max_diff = _check(net, path, shapes, atol) if check else None
+    max_diff = _check(net, path, shapes, atol, layout=kind == "layout") if check else None
     return {"path": str(path), "sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "max_diff": max_diff}

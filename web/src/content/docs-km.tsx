@@ -1,8 +1,9 @@
 import { BenchCharts } from "@/components/BenchCharts";
 import { CodeBlock, dedent } from "@/components/CodeBlock";
 import type { DocSection } from "@/components/Docs";
+import { Icon } from "@/components/Icon";
 import { REPO_URL } from "@/lib/config";
-import { steps, tableWrap, tdNum } from "@/lib/ui";
+import { fields, note, steps, tableWrap, tdNum } from "@/lib/ui";
 
 const cb = { copyLabel: "ចម្លងកូដ", copiedLabel: "បានចម្លង" };
 
@@ -138,6 +139,68 @@ export const sections: DocSection[] = [
             open("report-searchable.pdf", "wb").write(export.to_pdf(pages))
             open("report.docx", "wb").write(export.to_docx(pages, highlight_low=True))
           `} />
+      </>
+    ),
+  },
+  {
+    id: "regions",
+    title: "ផ្នែកនៃទំព័រ",
+    body: (
+      <>
+        <p>
+          ជាជម្រើស anaksor អាចរកផ្នែកនៃទំព័របាន៖ header, footer, ចំណងជើង, logo និងរូបភាព, ត្រា, រូបមន្ត និងតារាង។ វាបិទជាលំនាំដើម
+          ព្រោះត្រូវ download បន្ថែម 126 MB ហើយប្រើពេលបន្ថែមពីរបីវិនាទីក្នុងមួយទំព័រ។
+        </p>
+        <CodeBlock lang="python" caption="Python" {...cb} code={dedent`
+            ocr = anaksor.OCR(regions=True)
+            result = ocr("letter.jpg")
+            for block in result["blocks"]:
+                print(block["type"], block.get("role") or block.get("kind"))
+          `} />
+        <CodeBlock lang="bash" caption="Command line" {...cb} code={dedent`
+            # Word៖ header និង footer នៅកន្លែងរបស់វា logo និងត្រាជារូបភាព
+            $ anaksor letter.jpg -o letter.docx --regions
+          `} />
+        <dl className={fields}>
+          <dt>
+            <code>type</code>
+          </dt>
+          <dd>
+            <code>text</code>, <code>figure</code>, <code>seal</code> (ត្រា), <code>formula</code> ឬ <code>table</code>។
+          </dd>
+          <dt>
+            <code>role</code>
+          </dt>
+          <dd>
+            សម្រាប់អត្ថបទ៖ <code>header</code>, <code>footer</code>, <code>doc_title</code>, <code>title</code>, <code>footnote</code>,{" "}
+            <code>page_number</code>, <code>caption</code>, <code>formula_number</code> ឬ <code>text</code>។
+          </dd>
+          <dt>
+            <code>kind</code>
+          </dt>
+          <dd>
+            សម្រាប់រូបភាព៖ <code>logo</code> (តូច នៅផ្នែកខាងលើនៃទំព័រ), <code>image</code> ឬ <code>chart</code>។
+          </dd>
+          <dt>
+            <code>ring_text</code>
+          </dt>
+          <dd>សម្រាប់ត្រាមូល៖ អក្សរជុំវិញរង្វង់ត្រា ដែលអានម្តងទៀតក្រោយពេលលាតរង្វង់ឱ្យត្រង់។</dd>
+          <dt>
+            <code>ocr_text</code>
+          </dt>
+          <dd>សម្រាប់រូបមន្ត៖ អ្វីដែលបានអានក្នុងរូបមន្ត។ រូបមន្តមិនត្រូវបានដាក់ក្នុងអត្ថបទនៃទំព័រទេ។</dd>
+        </dl>
+        <p>
+          ក្នុងឯកសារ Word ទំព័រនីមួយៗមាន header និង footer ផ្ទាល់ខ្លួន ហើយ logo ត្រា និងរូបមន្ត ត្រូវបានកាត់ពីទំព័រជារូបភាព។ Searchable PDF
+          នៅតែមានគ្រប់បន្ទាត់។
+        </p>
+        <div className={note}>
+          <Icon name="info" />
+          <p>
+            មិនទាន់មាន៖ មិនទាន់រកហត្ថលេខាបាន, រូបមន្តមិនទាន់ប្តូរជាគណិតវិទ្យាដែល edit បាន, តារាងចេញមកជាអត្ថបទ គ្មានជួរដេក និងជួរឈរ,
+            ហើយមុខងាររកផ្នែកនៃទំព័រមិនទាន់បាន train លើទំព័រខ្មែរនៅឡើយ។
+          </p>
+        </div>
       </>
     ),
   },

@@ -74,6 +74,10 @@ export const en: Dict = {
         text: "Subscripts, vowels and signs stay with their consonant, also where a long line is read in pieces and joined.",
       },
       { term: "Exports", text: "Plain text, JSON with every line's position and confidence, a searchable PDF, or a Word file with the layout rebuilt." },
+      {
+        term: "Parts of the page",
+        text: "Optionally finds the header, footer, titles, logos, stamps, formulas and tables, reads the text around round stamps, and puts headers and footers in the Word file's own header and footer.",
+      },
       { term: "On your own computer", text: "pip install anaksor-ocr runs on ONNX Runtime without PyTorch; add PyTorch for CUDA and Apple GPUs." },
     ],
   },

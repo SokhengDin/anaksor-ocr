@@ -9,7 +9,7 @@
 
 **អានអក្សរ** : Khmer OCR for photos, scans and PDFs, to text, JSON, searchable PDF or Word.
 
-**[Try it in your browser →](https://ocr.sokhengdin.dev)** · Docs in
+**[Try it in your browser →](https://ocr.sokhengdin.dev)** Docs in
 [Khmer](https://ocr.sokhengdin.dev/docs/) and [English](https://ocr.sokhengdin.dev/en/docs/)
 
 ```bash
